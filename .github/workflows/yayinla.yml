@@ -2,7 +2,7 @@ name: Güncelle ve yayınla
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # yarım saatte bir (UTC); yoğunlukta gecikebilir
+    - cron: "7,22,37,52 * * * *"   # 15 dakikada bir denenir; GitHub yoğunlukta geciktirebilir ya da atlayabilir
   push:
     branches: [main]
   workflow_dispatch:

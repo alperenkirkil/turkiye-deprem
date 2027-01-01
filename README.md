@@ -1,6 +1,6 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 5)
+# Türkiye Deprem Olasılık İzleme (sürüm 6)
 
-Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük deprem **olasılığı** hesaplar.
+Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
 **Erken uyarı sistemi değildir.** Gerçek erken uyarı, deprem başladıktan sonra yüzlerce istasyonun canlı verisiyle saniyeler kazandırır.
 Bu program deprem kataloğunu dakikalar sonra okur. Deprem günü bildirmez. Resmî kaynak AFAD'dır; sonuçları halka alarm olarak yayımlamayın.
@@ -43,7 +43,7 @@ Bilgisayarınızın açık kalması gerekmez. `.github/workflows/yayinla.yml` ya
 | Kaynak | Ne için | Kaynak çökerse |
 |---|---|---|
 | USGS | Modelin asıl kataloğu | Eldeki katalogla sürer |
-| AFAD (yedek: Kandilli) | Son depremler; USGS'te henüz olmayan M4,5+ kayıtlar 3 gün geçici eklenir | Kandilli'ye geçer |
+| AFAD (yedekler: Kandilli, EMSC) | Son depremler; USGS'te henüz olmayan M4,5+ kayıtlar 3 gün geçici eklenir | Sırayla Kandilli ve EMSC'ye geçer |
 | GFZ Potsdam (yedek: NOAA SWPC) | Günlük manyetik etkinlik (Ap) | NOAA'ya geçer; ikisi de yoksa yalnızca manyetiksiz sonuç verilir |
 | `insar_gerinim.csv` | İsteğe bağlı InSAR gerinim haritası (enlem,boylam,gerinim; nanogerinim/yıl) | GNSS ile sürer |
 
@@ -65,6 +65,10 @@ AFAD ve USGS büyüklükleri aynı ölçek değildir; geçici kayıtlar bu yüzd
 4. **Fay parçaları:** 23 parça; son kırılma ve tekrar aralığından BPT modeliyle kırılma olasılığı.
 5. **Gerilim aktarımı (`gerilim.py`):** Komşu kırılmaların Coulomb gerilimi fayın "saatini" ileri ya da geri alır. İki kırılma arası birikim 30 bar varsayılır.
 
+6. **Birlikte kırılma (`birlesik.py`):** Kırık, komşu parçaya onun doluluğuyla orantılı bir olasılıkla geçer; oran listedeki geçmiş depremlerden kestirilir (bugün %32).
+   Parçaların toplam kırılma olasılığı değişmez. Sınama: 2023 üçlüsü için M7,7 (gerçek 7,8), 1939 için M7,8.
+7. **M7+ sonrası:** İlk 7 günün artçı üretkenliği 2 kat alınır. Çarpan 2020 öncesi dünya depremlerinden öğrenildi, 2020 sonrası dünya depremlerinde sınandı.
+
 Yeni bir M6,5+ depremde kırılan yüzey, merkez üssüne en yakın parça ve büyüklüğün gerektirdiği uzunlukla **otomatik tahmin edilir**;
 panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olabilir (2023 M7,8'de otomatik tahmin Erkenek'i kaçırıyor).
 Ölçülen kırık yayımlanınca `fay_parcalari.json` dosyasına yılı ve atımı ekleyin, `LISTE_TARIHI` değerini ilerletin.
@@ -81,6 +85,9 @@ panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olab
   Yani haftalık tahmini iyileştirdikleri gösterilemedi. Asıl kazanç artçı modelinden geliyor.
 - Testte fay parametreleri bugünkü yayınlardan alındı; bu, fay modülüne hafif bir avantaj sağlar.
 
+- Uzun süreli tahmin (`uzun_sinama.json`, 2003–2026): 1 yıllık M6+ için ortalama %46 verildi, yılların %46'sında oldu. Hangi yılın hareketli geçeceğini ayırt edemiyor.
+- 5 yıllık M7+ için ortalama %30 verildi, birbirine binen 20 denemenin %60'ında oldu; örnek az.
+
 ## Dünya testi (`dunya.py`)
 
 `dunya_m6.csv`: USGS, 1990–2026, 5.549 adet M6+ deprem. Panelde yalnızca Türkiye gösterilir; dünya verisi sınama ve kıyas içindir.
@@ -89,12 +96,12 @@ Bu dosya kendiliğinden tazelenmez; `python dunya.py` eldeki dosyayla sonuçlar�
 - **Manyetik etkinlik:** işe yarar etki bulunmadı; Türkiye'de ve dünyada öğrenilen yönler birbirinin tersi.
 - **Uzak tetikleme (1.500 km ötesi, M6+):** artış görülmedi. Daha küçük depremler sınanmadı.
 - **Dünya artçı davranışı:** üç biçimde denendi, hiçbirinin katkısı Türkiye 2020–2026 testinde kanıtlanmadı; modele alınmadı.
-- **Kıyas:** M7+ depremden sonra 7 gün, 100 km içinde M6+ görülme oranı dünyada %40, bu modelde %24. Model bu durumda düşük veriyor; panel dünya oranını da gösterir.
+- **Kıyas:** M7+ depremden sonra 7 gün, 100 km içinde M6+ görülme oranı dünyada %40; çarpansız model %24 veriyordu, çarpanla yaklaşık aynı.
 - Magma ve manto akışı için günlük, dünya çapında ölçüm bulunmadığından sınanamadı.
 
 ## Bilinen eksikler
 
-- Her parça tek başına kırılır sayılır; birden çok parçanın birlikte kırılması yok.
+- Birlikte kırılma yalnızca listedeki, uç uca gelen ve aynı tür kayan parçalar arasında hesaplanır.
 - Manto akışı, su basıncı ve sismik dalgaların anlık etkisi yok.
 - 1992 Erzincan gibi listede ayrı parça olmayan eski depremlerin yükü hesaba girmiyor.
 - Kırılma tarihi bilinmeyen faylar listede değil.

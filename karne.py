@@ -142,7 +142,8 @@ def gecmis(td, ilk="2020-01-01", n=100_000, tohum=9):
             model = td.egit(d, t0, belirsizlik=False, gerinim=ger, tur=4 if model is None else 2,
                             ilk_teta=None if model is None else model.teta)
             uzun = uzun_donem(d, t0, td)
-        fay = [(f["p"][0], f["M"], f["cizgi"]) for f in td.fay_durumu(parcalar, t0, (SURE,), rng, 2000)]
+        fd = td.fay_durumu(parcalar, t0, (SURE,), rng, 2000)
+        fay = td.birlesik_kur(fd, parcalar, 0, 1990 + t0 / 365.2425).faylar([f["p"][0] for f in fd])
         s, x, y, m, *_ = td.benzet(model, d, t0, SURE, n, rng, faylar=fay)
         p = kare_olasilik(s, x, y, m >= 4.95, n, td)
         h = d[(d.t >= t0) & (d.t < t0 + SURE) & (d.m >= 5)]

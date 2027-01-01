@@ -163,6 +163,37 @@ def sonrasi(d, gun=7, km=100, n_benzet=60_000):
     return tablo
 
 
+def m7_carpani(d, katlar=(1.0, 1.5, 2.0, 2.5, 3.0), n_benzet=30_000):
+    """
+    M7+ sonrası ilk 7 gündeki artçı çarpanı: 2020 öncesi dünya depremlerinden seçilir, 2020 sonrasında sınanır.
+    Ölçüt: 7 gün içinde 100 km yakında en az bir M6+ deprem görülmesi.
+    """
+    import turkiye_deprem as td
+    model, rng = td.egit(td.katalog_oku(), td.gun("2020-01-01"), belirsizlik=False), np.random.default_rng(0)
+    d = d[d.depth_km <= DERIN]
+    t, m, la, lo = (d[k].to_numpy() for k in ("t", "m", "latitude", "longitude"))
+    sat = []
+    for i in np.nonzero((m >= 7) & (t > 400) & (t < t.max() - 7))[0]:
+        j, k = np.searchsorted(t, t[i] - 365), np.searchsorted(t, t[i] + 7)
+        if not (uzaklik(la[i], lo[i], la[j:i], lo[j:i]) < 200).any():
+            sat.append((t[i], m[i], bool((uzaklik(la[i], lo[i], la[i + 1:k], lo[i + 1:k]) < 100).any())))
+    v = pd.DataFrame(sat, columns=["t", "m", "oldu"])
+    egitim, eski, L, P = v.t < EGITIM_SONU, td.BUYUK_KAT, {}, {}
+    try:
+        for f in katlar:
+            td.BUYUK_KAT, tablo = f, {}
+            for mg in v.m.unique():
+                s, x, y, mm, *_ = td.benzet(model, pd.DataFrame(dict(t=[10.0], x=[0.0], y=[0.0], m=[mg])), 10.0001, 7, n_benzet, rng)
+                tablo[mg] = td.en_az_bir(s[(np.hypot(x, y) < 100) & (mm >= 5.95)], n_benzet)
+            P[f] = v.m.map(tablo).clip(1e-4, 1 - 1e-4)
+            L[f] = np.where(v.oldu, np.log(P[f]), np.log1p(-P[f]))
+    finally:
+        td.BUYUK_KAT = eski
+    en = max(katlar, key=lambda f: L[f][egitim].sum())
+    return dict(kat=en, n_egitim=int(egitim.sum()), n=int((~egitim).sum()), kazanc=float((L[en] - L[1.0])[~egitim].sum()),
+                once=float(P[1.0][~egitim].mean()), sonra=float(P[en][~egitim].mean()), olan=float(v.oldu[~egitim].mean()))
+
+
 def turkiye_sinavi(v, se):
     """Dünyadan öğrenilen artçı davranışı Türkiye modeline önsel olarak verilirse 2020+ testi iyileşiyor mu?"""
     import turkiye_deprem as td
@@ -210,7 +241,7 @@ def main():
     sonuc = dict(deprem=len(d), sig=len(sig), ilk=str(d.time.iloc[0])[:10], son=str(d.time.iloc[-1])[:10],
                  log_parametre=v.tolist(), se=se.tolist(), b=b, b_se=bse, arka_plan=ap,
                  beklenen_test=float(lam[~egitim].sum()), gozlenen_test=int(say[~egitim].sum()),
-                 turkiye_log=turkiyeye_cevir(v, b).tolist(), etken=etken, uzak=uzak_tetikleme(d), sonrasi=sonrasi(d))
+                 turkiye_log=turkiyeye_cevir(v, b).tolist(), etken=etken, uzak=uzak_tetikleme(d), sonrasi=sonrasi(d), m7=m7_carpani(d))
     sonuc["turkiye_sinavi"] = turkiye_sinavi(sonuc["turkiye_log"], se)
     (KLASOR / "dunya_ogrenimi.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1), encoding="utf-8")
     return sonuc

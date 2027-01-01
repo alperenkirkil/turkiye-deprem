@@ -1,5 +1,5 @@
 """
-Canlı deprem listeleri: AFAD (asıl), Kandilli (yedek).
+Canlı deprem listeleri: AFAD (asıl), Kandilli (1. yedek), EMSC (2. yedek).
 
 AFAD servisinde saatler UTC, Kandilli listesinde Türkiye saatidir (UTC+3); burada hepsi UTC'ye çevrilir.
 """
@@ -16,6 +16,7 @@ KLASOR = Path(__file__).resolve().parent
 ARSIV = KLASOR / "afad_arsiv.csv"        # küçük depremler dahil, her çalıştırmada büyür
 AFAD = "https://deprem.afad.gov.tr/apiv2/event/filter"
 KANDILLI = "http://www.koeri.boun.edu.tr/scripts/lst0.asp"
+EMSC = "https://www.seismicportal.eu/fdsnws/event/1/query"
 SUTUN = ["time", "latitude", "longitude", "depth_km", "magnitude", "magnitude_type", "id", "yer", "kaynak"]
 
 
@@ -55,19 +56,38 @@ def kandilli_coz(metin):
     return pd.DataFrame(sat, columns=SUTUN)
 
 
+def emsc_coz(metin):
+    """EMSC (Avrupa-Akdeniz Sismoloji Merkezi) GeoJSON yanıtını tabloya çevirir."""
+    sat = []
+    for e in json.loads(metin)["features"]:
+        p = e["properties"]
+        try:
+            z = pd.Timestamp(p["time"])
+            z = z.tz_localize("UTC") if z.tzinfo is None else z.tz_convert("UTC")
+            sat.append([z, float(p["lat"]), float(p["lon"]), abs(float(p["depth"])), float(p["mag"]), str(p.get("magtype") or "").lower(),
+                        f"emsc{p['unid']}", str(p.get("flynn_region") or "").title(), "EMSC"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return pd.DataFrame(sat, columns=SUTUN)
+
+
 def son_depremler(gun=7):
-    """Son depremler, yeniden eskiye. AFAD yanıt vermez ya da boş dönerse Kandilli."""
+    """Son depremler, yeniden eskiye. Sırayla AFAD, Kandilli, EMSC; yanıt vermeyen ya da boş dönen atlanır."""
     simdi = pd.Timestamp.now(tz="UTC")
-    sorgu = urllib.parse.urlencode({"start": f"{simdi - pd.Timedelta(days=gun):%Y-%m-%dT%H:%M:%S}",
-                                    "end": f"{simdi:%Y-%m-%dT%H:%M:%S}", "minmag": 0, "format": "json"})
-    try:
-        d = afad_coz(_oku(f"{AFAD}?{sorgu}").decode("utf-8"))
-    except (OSError, ValueError) as h:
-        print(f"AFAD okunamadı ({h}); Kandilli deneniyor")
-        d = pd.DataFrame(columns=SUTUN)
-    if d.empty:
-        d = kandilli_coz(_oku(KANDILLI).decode("windows-1254", errors="replace"))
-    return d.sort_values("time", ascending=False).reset_index(drop=True)
+    bas, son = f"{simdi - pd.Timedelta(days=gun):%Y-%m-%dT%H:%M:%S}", f"{simdi:%Y-%m-%dT%H:%M:%S}"
+    afad = urllib.parse.urlencode({"start": bas, "end": son, "minmag": 0, "format": "json"})
+    emsc = urllib.parse.urlencode({"format": "json", "start": bas, "end": son, "minlat": 35.5, "maxlat": 42.5,
+                                   "minlon": 25.5, "maxlon": 45, "limit": 5000})
+    for ad, url, coz, kod in (("AFAD", f"{AFAD}?{afad}", afad_coz, "utf-8"), ("Kandilli", KANDILLI, kandilli_coz, "windows-1254"),
+                              ("EMSC", f"{EMSC}?{emsc}", emsc_coz, "utf-8")):
+        try:
+            d = coz(_oku(url).decode(kod, errors="replace"))
+            if len(d):
+                return d.sort_values("time", ascending=False).reset_index(drop=True)
+            print(f"{ad} boş döndü; sıradaki kaynak deneniyor")
+        except (OSError, ValueError, KeyError) as h:
+            print(f"{ad} okunamadı ({h}); sıradaki kaynak deneniyor")
+    return pd.DataFrame(columns=SUTUN)
 
 
 def arsivle(d):
