@@ -146,7 +146,7 @@ function harita(){const u=V.ufuklar[gs],p=kat==="p",A=p?u.hucre:V.gerinim,enb=Ma
  A.forEach((s,i)=>s.forEach((v,j)=>{const e=e0+i*h,b=b0+j*h,r=ek("rect",{class:"hucre",x:px(b),y:py(e+h),width:k*h,height:ky*h,fill:`rgba(var(${renk}),${(.9*Math.sqrt(v/enb)*(p?1:Math.sqrt(v/enb))).toFixed(3)})`},hucreler);
   r.onclick=r.onmouseenter=()=>{$("bilgi").innerHTML=`${sayi(e+h/2,2)}° K, ${sayi(b+h/2,2)}° D çevresi: `+(p?`${AD[gs]} içinde M5+ olasılığı ${yuz(v)}. Sakin dönemde ${yuz(u.hucre_sakin[i][j])}.`:`gerinim hızı ${sayi(v,0)} (yılda milyarda bir).`)}}))}
 const TUM="Türkiye geneli",MY=V.manyetik,mp=p=>MY?1-Math.pow(1-p,MY.carpan):p;
-function cubuk(ad,p,m){const g=x=>Math.min(x/.51,1)*100;const sat=(t,x,c)=>`<div class="soluk">${t}: ${"%"+sayi(100*x,100*x<10?2:1)}${x>.51?" (çubuğun üst sınırını aşıyor)":""}</div><div class="yol ${c}"><i style="width:${g(x)}%"></i></div>`;
+function cubuk(ad,p,m){const g=x=>Math.min(x/.51,1)*100;const sat=(t,x,c)=>`<div class="soluk">${t}: ${x<.01?yuz(x):"%"+sayi(100*x,x<.1?2:1)}${x>.51?" (çubuğun üst sınırını aşıyor)":""}</div><div class="yol ${c}"><i style="width:${g(x)}%"></i></div>`;
  return `<div class="cubuk"><div class="ad"><span>${ad}</span><b>${yuz(p)}</b></div>${sat("Manyetik katılmadan",p,"")}${MY?sat("Manyetik katılarak",m,"m"):""}<div class="olcekc"><span>%0</span><span>%10</span><span>%20</span><span>%31</span><span>%41</span><span>%51</span></div></div>`}
 function il(){const a=$("il").value;{const b=V.ufuklar[gs].bolge,w=V.ufuklar[gs].iller.find(i=>i[0]===a),p5=a===TUM?b["5.0"].olasilik:w[1],p6=a===TUM?b["6.0"].olasilik:w[3];
  $("cubuklar").innerHTML=cubuk(`Orta ve üstü deprem (M5+), ${AD[gs]}`,p5,mp(p5))+cubuk(`Büyük deprem (M6+), ${AD[gs]}`,p6,mp(p6));
