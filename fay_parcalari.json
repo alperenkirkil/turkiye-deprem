@@ -1,0 +1,709 @@
+{
+ "aciklama": "cizgi: [boylam, enlem]. kirilma: [yıl, ± belirsizlik, isteğe bağlı ortalama atım (m)]; MÖ eksi yazılır. Aynı depremde kırılan parçalara aynı yıl değeri verilmeli. T: ortalama tekrar aralığının %5-%95 sınırı (yıl). M: beklenen büyüklük. tur: sol / sag (yanal atım), normal (çizgi yönünün sağına dalar).",
+ "parcalar": [
+  {
+   "ad": "Ganos–Tekirdağ (1912)",
+   "cizgi": [
+    [
+     26.75,
+     40.58
+    ],
+    [
+     27.2,
+     40.69
+    ],
+    [
+     27.6,
+     40.82
+    ]
+   ],
+   "kirilma": [
+    [
+     1912.61,
+     0
+    ]
+   ],
+   "T": [
+    220,
+    300
+   ],
+   "M": 7.4,
+   "tur": "sag",
+   "kaynak": "Tekrar 220-300 yıl, son kırılma 1912 (Çağatay vd. 2026, arXiv:2601.09335)."
+  },
+  {
+   "ad": "Orta Marmara",
+   "cizgi": [
+    [
+     27.6,
+     40.82
+    ],
+    [
+     28.1,
+     40.83
+    ],
+    [
+     28.6,
+     40.88
+    ]
+   ],
+   "kirilma": [
+    [
+     1766.5,
+     0
+    ]
+   ],
+   "T": [
+    220,
+    300
+   ],
+   "M": 7.3,
+   "tur": "sag",
+   "kaynak": "Tekrar 220-300 yıl (Çağatay vd. 2026). Aynı çalışma bu kesimde 1894 çökellerini de buluyor ama en riskli parça olarak burayı gösteriyor; son büyük kırılma 1766 alındı."
+  },
+  {
+   "ad": "Adalar (Marmara)",
+   "cizgi": [
+    [
+     28.6,
+     40.88
+    ],
+    [
+     29.0,
+     40.81
+    ],
+    [
+     29.35,
+     40.72
+    ]
+   ],
+   "kirilma": [
+    [
+     1830,
+     64
+    ]
+   ],
+   "T": [
+    220,
+    300
+   ],
+   "M": 7.2,
+   "tur": "sag",
+   "kaynak": "Son kırılma tartışmalı: 1766 (Parsons 2004) ya da 1894 (Çağatay vd. 2026). İkisinin arası belirsizlik olarak alındı."
+  },
+  {
+   "ad": "İzmit (1999)",
+   "cizgi": [
+    [
+     29.35,
+     40.72
+    ],
+    [
+     29.9,
+     40.72
+    ],
+    [
+     30.6,
+     40.69
+    ]
+   ],
+   "kirilma": [
+    [
+     1999.63,
+     0
+    ]
+   ],
+   "T": [
+    220,
+    300
+   ],
+   "M": 7.4,
+   "tur": "sag",
+   "kaynak": "Tekrar 220-300 yıl (Çağatay vd. 2026)."
+  },
+  {
+   "ad": "Düzce (1999)",
+   "cizgi": [
+    [
+     30.9,
+     40.76
+    ],
+    [
+     31.45,
+     40.79
+    ]
+   ],
+   "kirilma": [
+    [
+     1999.86,
+     0
+    ]
+   ],
+   "T": [
+    320,
+    430
+   ],
+   "M": 7.1,
+   "tur": "sag",
+   "kaynak": "Tekrar 320-430 yıl (Pantosti vd. 2008)."
+  },
+  {
+   "ad": "Bolu–Gerede (1944)",
+   "cizgi": [
+    [
+     31.5,
+     40.72
+    ],
+    [
+     32.2,
+     40.83
+    ],
+    [
+     33.0,
+     41.0
+    ]
+   ],
+   "kirilma": [
+    [
+     1944.08,
+     0,
+     4.4
+    ]
+   ],
+   "T": [
+    205,
+    306
+   ],
+   "M": 7.4,
+   "tur": "sag",
+   "kaynak": "Tekrar 232±25 ve 266±35, ortalama atım 4,37 m (Turkish J. Earth Sci. 19(3)); 276±30 (Geosci. J. 2018)."
+  },
+  {
+   "ad": "Ilgaz–Tosya (1943)",
+   "cizgi": [
+    [
+     33.0,
+     41.0
+    ],
+    [
+     34.2,
+     41.08
+    ],
+    [
+     35.5,
+     40.93
+    ]
+   ],
+   "kirilma": [
+    [
+     1943.9,
+     0
+    ]
+   ],
+   "T": [
+    200,
+    400
+   ],
+   "M": 7.6,
+   "tur": "sag",
+   "kaynak": "Son iki kırılma 1668 ve 1943. Aralık bizim tahminimiz; yayımlanmış ortalama bulamadık."
+  },
+  {
+   "ad": "Erbaa–Niksar (1942)",
+   "cizgi": [
+    [
+     36.2,
+     40.72
+    ],
+    [
+     36.6,
+     40.66
+    ],
+    [
+     36.95,
+     40.58
+    ]
+   ],
+   "kirilma": [
+    [
+     1942.97,
+     0
+    ]
+   ],
+   "T": [
+    274,
+    1000
+   ],
+   "M": 7.0,
+   "tur": "sag",
+   "kaynak": "1668-1942 arası 274 yıl, ondan öncesi çok daha uzun (Kondo vd.); üst sınır bizim tahminimiz."
+  },
+  {
+   "ad": "Suşehri–Reşadiye (1939)",
+   "cizgi": [
+    [
+     36.9,
+     40.4
+    ],
+    [
+     37.8,
+     40.18
+    ],
+    [
+     38.7,
+     39.97
+    ]
+   ],
+   "kirilma": [
+    [
+     1939.99,
+     0,
+     4.0
+    ]
+   ],
+   "T": [
+    200,
+    300
+   ],
+   "M": 7.7,
+   "tur": "sag",
+   "kaynak": "Kuzey Anadolu Fayı'nın çoğu için 200-250 yıl; 1939 atımı 2,3-8,8 m arası (EGU2010-2551)."
+  },
+  {
+   "ad": "Manisa Fayı",
+   "cizgi": [
+    [
+     27.65,
+     38.5
+    ],
+    [
+     27.4,
+     38.58
+    ],
+    [
+     27.15,
+     38.64
+    ]
+   ],
+   "kirilma": [
+    [
+     1862,
+     15
+    ]
+   ],
+   "T": [
+    950,
+    3800
+   ],
+   "M": 6.8,
+   "tur": "normal",
+   "kaynak": "Tekrar 950-3800 yıl, son kırılmadan beri 159 yıl (2021'de; Turkish J. Earth Sci. 30(8)). Büyüklük uzunluktan."
+  },
+  {
+   "ad": "Büyük Menderes doğusu (1899)",
+   "cizgi": [
+    [
+     27.9,
+     37.87
+    ],
+    [
+     28.4,
+     37.92
+    ],
+    [
+     28.9,
+     37.96
+    ]
+   ],
+   "kirilma": [
+    [
+     1899.72,
+     0
+    ]
+   ],
+   "T": [
+    300,
+    600
+   ],
+   "M": 7.0,
+   "tur": "normal",
+   "kaynak": "Tekrar 300-600 yıl (Yönlü vd. 2009)."
+  },
+  {
+   "ad": "Gediz–Erdoğmuş (1970)",
+   "cizgi": [
+    [
+     29.65,
+     39.03
+    ],
+    [
+     29.3,
+     39.1
+    ]
+   ],
+   "kirilma": [
+    [
+     1970.24,
+     0
+    ]
+   ],
+   "T": [
+    600,
+    1300
+   ],
+   "M": 7.1,
+   "tur": "normal",
+   "kaynak": "1060 ve 1970 kırılmaları (GSA 2010). Aralık bizim tahminimiz."
+  },
+  {
+   "ad": "Yedisu (Kuzey Anadolu)",
+   "cizgi": [
+    [
+     39.85,
+     39.62
+    ],
+    [
+     40.2,
+     39.52
+    ],
+    [
+     40.6,
+     39.42
+    ]
+   ],
+   "kirilma": [
+    [
+     1784,
+     0
+    ]
+   ],
+   "T": [
+    155,
+    300
+   ],
+   "M": 7.2,
+   "kaynak": "Tekrar: 245±55 yıl (İTÜ tezi) ve 205±50 yıl (Koçyiğit vd. 2026). Büyüklük uzunluktan (~70-80 km) hesaplandı.",
+   "tur": "sag"
+  },
+  {
+   "ad": "Karlıova–Ilıca",
+   "cizgi": [
+    [
+     41.02,
+     39.3
+    ],
+    [
+     40.75,
+     39.12
+    ],
+    [
+     40.47,
+     38.95
+    ]
+   ],
+   "kirilma": [
+    [
+     1866.36,
+     0
+    ]
+   ],
+   "T": [
+    130,
+    300
+   ],
+   "M": 7.0,
+   "kaynak": "Son kırılma, kayma hızı (~7-8 mm/yıl) ve M7,0: Turkish J. Earth Sci. 34(6). Tekrar aralığı yayımlanmamış; kayma hızından bizim hesabımız.",
+   "tur": "sol"
+  },
+  {
+   "ad": "Palu–Hazar",
+   "cizgi": [
+    [
+     40.15,
+     38.79
+    ],
+    [
+     39.9,
+     38.68
+    ],
+    [
+     39.4,
+     38.48
+    ]
+   ],
+   "kirilma": [
+    [
+     1874.34,
+     0
+    ]
+   ],
+   "T": [
+    108,
+    360
+   ],
+   "M": 7.0,
+   "kaynak": "Tekrar: 108-228 yıl (Güvercin vd. 2022), 100-360 yıl (Çetin vd. 2003). Fayın bir bölümü sessizce kayıyor; bu hesaba katılmadı.",
+   "tur": "sol"
+  },
+  {
+   "ad": "Pütürge",
+   "cizgi": [
+    [
+     39.4,
+     38.48
+    ],
+    [
+     39.0,
+     38.33
+    ],
+    [
+     38.6,
+     38.18
+    ]
+   ],
+   "kirilma": [
+    [
+     1875.24,
+     0
+    ],
+    [
+     2020.07,
+     0
+    ]
+   ],
+   "T": [
+    100,
+    396
+   ],
+   "M": 6.8,
+   "kaynak": "Tekrar: 100-230 yıl (Güvercin vd. 2022), 194-396 yıl (başka bir model; aslını göremedik, ResearchGate alıntısından).",
+   "tur": "sol"
+  },
+  {
+   "ad": "Erkenek",
+   "cizgi": [
+    [
+     38.35,
+     38.05
+    ],
+    [
+     38.0,
+     37.93
+    ],
+    [
+     37.65,
+     37.8
+    ]
+   ],
+   "kirilma": [
+    [
+     1893.17,
+     0
+    ],
+    [
+     2023.1,
+     0,
+     3.7
+    ]
+   ],
+   "T": [
+    114,
+    420
+   ],
+   "M": 7.1,
+   "kaynak": "Alt sınır 114 yıl (başka bir model; aslını göremedik, ResearchGate alıntısından); üst sınır 2023 kayması / kayma hızı (Vavra vd. 2025) ile bizim hesabımız.",
+   "tur": "sol"
+  },
+  {
+   "ad": "Pazarcık",
+   "cizgi": [
+    [
+     37.65,
+     37.8
+    ],
+    [
+     37.3,
+     37.6
+    ],
+    [
+     36.95,
+     37.42
+    ]
+   ],
+   "kirilma": [
+    [
+     1513,
+     0
+    ],
+    [
+     2023.1,
+     0,
+     5.6
+    ]
+   ],
+   "T": [
+    237,
+    772
+   ],
+   "M": 7.3,
+   "kaynak": "Tekrar: 237-772 yıl (Güvercin vd. 2022).",
+   "tur": "sol"
+  },
+  {
+   "ad": "Amanos",
+   "cizgi": [
+    [
+     36.9,
+     37.35
+    ],
+    [
+     36.6,
+     36.95
+    ],
+    [
+     36.3,
+     36.4
+    ]
+   ],
+   "kirilma": [
+    [
+     1872.25,
+     0
+    ],
+    [
+     2023.1,
+     0,
+     2.0
+    ]
+   ],
+   "T": [
+    414,
+    1721
+   ],
+   "M": 7.3,
+   "kaynak": "Tekrar: 414-917 yıl (Güvercin vd. 2022), 1028-1721 yıl (başka bir model; aslını göremedik, ResearchGate alıntısından).",
+   "tur": "sol"
+  },
+  {
+   "ad": "Çardak",
+   "cizgi": [
+    [
+     37.85,
+     38.02
+    ],
+    [
+     37.3,
+     38.05
+    ],
+    [
+     36.65,
+     38.0
+    ]
+   ],
+   "kirilma": [
+    [
+     584,
+     0
+    ],
+    [
+     2023.1,
+     0,
+     4.7
+    ]
+   ],
+   "T": [
+    700,
+    2000
+   ],
+   "M": 7.5,
+   "kaynak": "Son kırılma ve kayma: Vavra vd. 2025. Tekrar aralığı bu değerlerden bizim hesabımız.",
+   "tur": "sol"
+  },
+  {
+   "ad": "Malatya Fayı",
+   "cizgi": [
+    [
+     38.35,
+     39.1
+    ],
+    [
+     38.1,
+     38.75
+    ],
+    [
+     37.85,
+     38.35
+    ]
+   ],
+   "kirilma": [
+    [
+     -757,
+     208
+    ]
+   ],
+   "T": [
+    1670,
+    3571
+   ],
+   "M": 7.0,
+   "kaynak": "Son kırılma MÖ 965-549, tekrar 2275±605 yıl (Sançar vd. 2019); başka bir çalışma 3571 yıl veriyor.",
+   "tur": "sol"
+  },
+  {
+   "ad": "Ovacık Fayı",
+   "cizgi": [
+    [
+     39.4,
+     39.55
+    ],
+    [
+     39.1,
+     39.38
+    ],
+    [
+     38.7,
+     39.12
+    ]
+   ],
+   "kirilma": null,
+   "T": [
+    1500,
+    3000
+   ],
+   "M": 7.0,
+   "kaynak": "Son kırılma tarihi belirsiz (MÖ 56'dan sonra; Yazıcı vd. 2021). Bu yüzden zamandan bağımsız hesaplandı.",
+   "tur": "sol"
+  },
+  {
+   "ad": "Erzincan (1939 kırığının doğusu)",
+   "cizgi": [
+    [
+     39.75,
+     39.65
+    ],
+    [
+     39.3,
+     39.82
+    ],
+    [
+     38.7,
+     39.97
+    ]
+   ],
+   "kirilma": [
+    [
+     1939.99,
+     0,
+     4.0
+    ]
+   ],
+   "T": [
+    180,
+    300
+   ],
+   "M": 7.4,
+   "kaynak": "Kuzey Anadolu Fayı'nın çoğu için 200-250 yıl (ResearchGate 284131001 özeti).",
+   "tur": "sag"
+  }
+ ]
+}

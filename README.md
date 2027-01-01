@@ -1,1 +1,101 @@
-# turkiye-deprem
+# Türkiye Deprem Olasılık İzleme (sürüm 5)
+
+Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük deprem **olasılığı** hesaplar.
+
+**Erken uyarı sistemi değildir.** Gerçek erken uyarı, deprem başladıktan sonra yüzlerce istasyonun canlı verisiyle saniyeler kazandırır.
+Bu program deprem kataloğunu dakikalar sonra okur. Deprem günü bildirmez. Resmî kaynak AFAD'dır; sonuçları halka alarm olarak yayımlamayın.
+
+## Kurulum
+
+Python 3.10 veya üstü gerekir.
+
+    pip install -r requirements.txt
+
+## Kullanım
+
+    python turkiye_deprem.py guncelle
+    python turkiye_deprem.py tahmin
+    python turkiye_deprem.py surekli --dakika 15
+    python turkiye_deprem.py surekli --bildirim https://ntfy.sh/tahmin-edilemez-bir-ad
+    python turkiye_deprem.py senaryo --enlem 38.6 --boylam 39.8 --buyukluk 7.0
+    python turkiye_deprem.py sina
+
+Sonuç `panel.html` dosyasında. Bildirim, yeni bir M5,5+ depremde ve hareketlilik düzeyi değişince gider.
+ntfy.sh konuları herkese açıktır: adı bilen okuyabilir, bu yüzden zor bir ad seçin.
+
+## Ücretsiz yayınlama (GitHub Pages)
+
+Bilgisayarınızın açık kalması gerekmez. `.github/workflows/yayinla.yml` yarım saatte bir veriyi çeker, tahmini hesaplar ve siteyi yeniler.
+
+1. github.com'da **Public** (herkese açık) boş bir depo açın; ana dalın adı `main` olsun.
+2. Depoda **Settings > Pages > Build and deployment > Source** için **GitHub Actions** seçin.
+3. **Add file > Upload files** ile bu klasörün *içindekileri* sürükleyin (`.github` klasörü dahil) ve **Commit changes** deyin.
+4. **Actions** sekmesinde çalışmanın bitmesini bekleyin. Site adresi: `https://KULLANICI.github.io/DEPO/`; karne: `.../tahmin-karnesi.html`.
+
+- Depo herkese açık olduğu için kod ve veriler de görünür. Parola ya da gizli bildirim adresi koymayın.
+- Günün dondurulan tahmini depoya kaydedilir; kaydın tarihi GitHub'da da görünür.
+- Bilgisayarınızda ayrıca `surekli` çalıştırmayın; iki ayrı günlük kayıt oluşur.
+- Site satış ya da ticari hizmet içinse GitHub Pages uygun değildir; AFAD ve Kandilli verisi için de önce izin alın.
+
+## Veri kaynakları (hepsi `guncelle` ile tazelenir)
+
+| Kaynak | Ne için | Kaynak çökerse |
+|---|---|---|
+| USGS | Modelin asıl kataloğu | Eldeki katalogla sürer |
+| AFAD (yedek: Kandilli) | Son depremler; USGS'te henüz olmayan M4,5+ kayıtlar 3 gün geçici eklenir | Kandilli'ye geçer |
+| GFZ Potsdam | Günlük manyetik etkinlik (Ap) | Yalnızca katkısız sonuç verilir |
+| `insar_gerinim.csv` | İsteğe bağlı InSAR gerinim haritası (enlem,boylam,gerinim; nanogerinim/yıl) | GNSS ile sürer |
+
+AFAD'ın küçük depremleri `afad_arsiv.csv` dosyasında birikir. Model bunları henüz kullanmaz; yeterince veri birikince daha düşük büyüklüklerle eğitim denenebilir.
+AFAD ve USGS büyüklükleri aynı ölçek değildir; geçici kayıtlar bu yüzden kısa süre tutulur.
+
+## Tahmin karnesi
+
+- Her günün ilk hesabı `gunluk/` klasöründe dondurulur; `kayit_defteri.csv` dosyasındaki özet zinciri sonradan değişikliği ele verir.
+- M5+ depremler, yalnızca kendilerinden önceki son tahminle eşleştirilir.
+- `site/tahmin-karnesi.html` web sitesine olduğu gibi konabilir ya da `<iframe>` ile gömülebilir; ham veri `site/karne.json`.
+- Sayfa tutanlarla birlikte kaçanları ve boşa çıkan uyarıları da gösterir. Yalnızca tutanları yayımlamak okuyucuyu yanıltır.
+
+## Yöntem
+
+1. **Katalog:** USGS, M4,5+, 1990'dan bugüne, derinliği 60 km'ye kadar.
+2. **ETAS:** Her deprem yenilerini tetikler; üstüne arka plan eklenir.
+3. **GNSS:** Nevada Geodetic Laboratory (MIDAS) istasyon hızlarından gerinim haritası. Arka plana hangi oranda katılacağını veri belirler (bugün %5).
+4. **Fay parçaları:** 23 parça; son kırılma ve tekrar aralığından BPT modeliyle kırılma olasılığı.
+5. **Gerilim aktarımı (`gerilim.py`):** Komşu kırılmaların Coulomb gerilimi fayın "saatini" ileri ya da geri alır. İki kırılma arası birikim 30 bar varsayılır.
+
+Yeni bir M6,5+ depremde kırılan yüzey, merkez üssüne en yakın parça ve büyüklüğün gerektirdiği uzunlukla **otomatik tahmin edilir**;
+panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olabilir (2023 M7,8'de otomatik tahmin Erkenek'i kaçırıyor).
+Ölçülen kırık yayımlanınca `fay_parcalari.json` dosyasına yılı ve atımı ekleyin, `LISTE_TARIHI` değerini ilerletin.
+
+## Doğrulama
+
+- Karne (2020-2026, geriye dönük): 130 adet M5+ depremin 18'ine %5 ve üstü olasılık verilmişti. Verilen olasılıklar gerçekleşen sıklıkla uyumlu.
+- Ek etkenler (`faktor_testi.json`): manyetik etkinlik, gelgit, mevsim ve gün uzunluğunun katkısı gösterilemedi.
+
+- `gerilim.py`, Okada çözümüyle 600'er noktada karşılaştırıldı: yanal atımlı kaynaklarda ortanca fark %2–5, işaret uyumu %99,7 ve üstü;
+  normal ve oblik kaynaklarda ortanca fark %7–10, işaret uyumu %98.
+- 2023 M7,8'in Çardak fayına etkisi: batı ve orta kesim yükleniyor, doğu kesim rahatlıyor; M7,5'in merkezinde yaklaşık +0,9 bar.
+- 2020–2026 haftalık testi: GNSS, fay parçaları ve gerilim aktarımı tek tek eklendiğinde bilgi kazancındaki değişimlerin %95 aralığı 0'ı içeriyor.
+  Yani haftalık tahmini iyileştirdikleri gösterilemedi. Asıl kazanç artçı modelinden geliyor.
+- Testte fay parametreleri bugünkü yayınlardan alındı; bu, fay modülüne hafif bir avantaj sağlar.
+
+## Dünya testi (`dunya.py`)
+
+`dunya_m6.csv`: USGS, 1990–2026, 5.549 adet M6+ deprem. Panelde yalnızca Türkiye gösterilir; dünya verisi sınama ve kıyas içindir.
+Bu dosya kendiliğinden tazelenmez; `python dunya.py` eldeki dosyayla sonuçları yeniden hesaplar.
+
+- **Manyetik etkinlik:** işe yarar etki bulunmadı; Türkiye'de ve dünyada öğrenilen yönler birbirinin tersi.
+- **Uzak tetikleme (1.500 km ötesi, M6+):** artış görülmedi. Daha küçük depremler sınanmadı.
+- **Dünya artçı davranışı:** üç biçimde denendi, hiçbirinin katkısı Türkiye 2020–2026 testinde kanıtlanmadı; modele alınmadı.
+- **Kıyas:** M7+ depremden sonra 7 gün, 100 km içinde M6+ görülme oranı dünyada %40, bu modelde %24. Model bu durumda düşük veriyor; panel dünya oranını da gösterir.
+- Magma ve manto akışı için günlük, dünya çapında ölçüm bulunmadığından sınanamadı.
+
+## Bilinen eksikler
+
+- Her parça tek başına kırılır sayılır; birden çok parçanın birlikte kırılması yok.
+- Manto akışı, su basıncı ve sismik dalgaların anlık etkisi yok.
+- 1992 Erzincan gibi listede ayrı parça olmayan eski depremlerin yükü hesaba girmiyor.
+- Kırılma tarihi bilinmeyen faylar listede değil.
+
+Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC BY-SA 4.0); Natural Earth.
