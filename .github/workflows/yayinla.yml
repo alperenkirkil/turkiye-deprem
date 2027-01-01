@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.pages.outputs.page_url || steps.pages2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,6 +56,14 @@ jobs:
         with:
           path: yayin
       - id: pages
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Yayın aksadıysa bekle      # GitHub yeni yüklenen paketi bazen hemen göremiyor
+        if: steps.pages.outcome == 'failure'
+        run: sleep 45
+      - name: Yayını yeniden dene
+        id: pages2
+        if: steps.pages.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Nöbetçi çalışmıyorsa başlat
         if: always()
