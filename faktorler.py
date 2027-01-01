@@ -6,6 +6,7 @@ Deprem hızı, exp(beta * z) ile çarpılır; z etkenin standartlaştırılmış
 Her gün yalnızca o günden önce bilinen değerler kullanılır.
 """
 import json
+import re
 import urllib.request
 from pathlib import Path
 
@@ -16,24 +17,53 @@ from scipy.optimize import minimize_scalar
 KLASOR = Path(__file__).resolve().parent
 MANYETIK = KLASOR / "manyetik_ap.csv"
 KP_API = "https://kp.gfz.de/app/json/?start={a}T00:00:00Z&end={b}T23:59:59Z&index=Ap"
+NOAA = "https://services.swpc.noaa.gov/text/daily-geomagnetic-indices.txt"
 EPOK = pd.Timestamp("1990-01-01", tz="UTC")
 
 
+def _indir(url, sure=25):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "turkiye-deprem"}), timeout=sure) as y:
+        return y.read().decode("utf-8", errors="replace")
+
+
+def noaa_coz(metin, bugun):
+    """NOAA günlük jeomanyetik tablosundan gezegensel A değeri. Bitmemiş gün ve eksik (-1) değer alınmaz."""
+    sat = []
+    for s in metin.splitlines():
+        e = re.match(r"(\d{4}) (\d\d) (\d\d)\s+(.*)", s)
+        if not e:
+            continue
+        v = re.findall(r"-?\d+(?:\.\d+)?", e.group(4))      # üç istasyon grubu: her biri A + sekiz K
+        tarih = "-".join(e.group(1, 2, 3))
+        if len(v) == 27 and float(v[18]) >= 0 and tarih < bugun:
+            sat.append((tarih, float(v[18])))
+    return pd.DataFrame(sat, columns=["tarih", "ap"])
+
+
 def manyetik_guncelle():
-    """Günlük Ap indeksini GFZ Potsdam'dan tamamlar."""
+    """Günlük Ap indeksi: GFZ Potsdam; yanıt vermezse eksik günler NOAA'nın tahminî değeriyle dolar, GFZ dönünce yenilenir."""
     d = pd.read_csv(MANYETIK)
+    simdi = pd.Timestamp.now(tz="UTC")
     bas = pd.Timestamp(d.tarih.iloc[-1]) - pd.Timedelta(days=45)      # ön değerler sonradan kesinleşir
-    url = KP_API.format(a=bas.date(), b=pd.Timestamp.now(tz="UTC").date())
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "turkiye-deprem"}), timeout=60) as y:
-        j = json.loads(y.read().decode("utf-8"))
-    yeni = pd.DataFrame({"tarih": [str(t)[:10] for t in j["datetime"]], "ap": j["Ap"]})
-    yeni = yeni[pd.to_numeric(yeni.ap, errors="coerce") >= 0].groupby("tarih", as_index=False).ap.mean()
-    if yeni.empty:
-        return
-    d = pd.concat([d[~d.tarih.isin(yeni.tarih)], yeni]).sort_values("tarih")
-    gecici = MANYETIK.with_suffix(".tmp")
-    d.to_csv(gecici, index=False)
-    gecici.replace(MANYETIK)
+    try:
+        j = json.loads(_indir(KP_API.format(a=bas.date(), b=simdi.date())))
+        yeni = pd.DataFrame({"tarih": [str(t)[:10] for t in j["datetime"]], "ap": j["Ap"]})
+        yeni = yeni[pd.to_numeric(yeni.ap, errors="coerce") >= 0].groupby("tarih", as_index=False).ap.mean()
+        kaynak = "GFZ"
+    except (OSError, ValueError, KeyError) as h:
+        print(f"GFZ okunamadı ({h}); NOAA deneniyor")
+        yeni = noaa_coz(_indir(NOAA), str(simdi.date()))
+        ortak = d.merge(yeni, on="tarih")
+        if len(ortak):
+            print(f"NOAA ile eldeki değerlerin ortalama farkı: {(ortak.ap_y - ortak.ap_x).abs().mean():.1f} ({len(ortak)} gün)")
+        yeni = yeni[~yeni.tarih.isin(d.tarih)]
+        kaynak = "NOAA"
+    if len(yeni):
+        d = pd.concat([d[~d.tarih.isin(yeni.tarih)], yeni]).sort_values("tarih")
+        gecici = MANYETIK.with_suffix(".tmp")
+        d.to_csv(gecici, index=False)
+        gecici.replace(MANYETIK)
+    print(f"Manyetik ({kaynak}): son gün {d.tarih.iloc[-1]}")
 
 
 def gunluk(seri_gun, seri_deger, gunler):

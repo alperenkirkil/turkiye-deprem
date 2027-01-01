@@ -171,7 +171,7 @@ def canli_guncelle():
 def guncelle():
     """Kaynaklar birbirinden bağımsızdır: biri çökerse diğerleri sürer. Hepsi çökerse hata verir."""
     hata = []
-    for ad, is_ in (("USGS", usgs_guncelle), ("AFAD/Kandilli", canli_guncelle), ("GFZ manyetik", faktorler.manyetik_guncelle)):
+    for ad, is_ in (("USGS", usgs_guncelle), ("AFAD/Kandilli", canli_guncelle), ("Manyetik", faktorler.manyetik_guncelle)):
         try:
             is_()
         except Exception as h:
@@ -403,6 +403,8 @@ def manyetik_etki(model, d, t0):
     d = d[d.t < g1]
     gunler = np.arange(g0, g1 + 1)
     z = faktorler.manyetik_z(gunler)
+    if not np.isfinite(z[-1]):
+        raise ValueError("son günlerin manyetik verisi eksik")
     say = np.bincount((d.t.to_numpy()[d.t >= g0] - g0).astype(int), minlength=g1 - g0)
     b, se = faktorler.beta_bul(z[:-1], gunluk_beklenen(model, d, g0, g1), say)
     son = z[np.isfinite(z)][-1]

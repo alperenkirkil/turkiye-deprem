@@ -43,7 +43,7 @@ Bilgisayarınızın açık kalması gerekmez. `.github/workflows/yayinla.yml` ya
 |---|---|---|
 | USGS | Modelin asıl kataloğu | Eldeki katalogla sürer |
 | AFAD (yedek: Kandilli) | Son depremler; USGS'te henüz olmayan M4,5+ kayıtlar 3 gün geçici eklenir | Kandilli'ye geçer |
-| GFZ Potsdam | Günlük manyetik etkinlik (Ap) | Yalnızca katkısız sonuç verilir |
+| GFZ Potsdam (yedek: NOAA SWPC) | Günlük manyetik etkinlik (Ap) | NOAA'ya geçer; ikisi de yoksa yalnızca manyetiksiz sonuç verilir |
 | `insar_gerinim.csv` | İsteğe bağlı InSAR gerinim haritası (enlem,boylam,gerinim; nanogerinim/yıl) | GNSS ile sürer |
 
 AFAD'ın küçük depremleri `afad_arsiv.csv` dosyasında birikir. Model bunları henüz kullanmaz; yeterince veri birikince daha düşük büyüklüklerle eğitim denenebilir.
