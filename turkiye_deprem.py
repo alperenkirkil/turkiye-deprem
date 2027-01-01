@@ -36,6 +36,7 @@ import faktorler
 import gerilim
 import birlesik
 import karne
+import magma
 
 KLASOR = Path(__file__).resolve().parent
 KATALOG = KLASOR / "katalog.csv"
@@ -49,6 +50,7 @@ ILLER = KLASOR / "iller.json"
 SON = KLASOR / "son_depremler.json"
 KUCUK = KLASOR / "kucuk_depremler.csv"     # EMSC M3,5+: t (1990-01-01'den gün), enlem, boylam, m
 EFSM = KLASOR / "efsm20.json"               # Avrupa Fay Kaynak Modeli 2020
+KUCUK_TETIK = True                          # M3,5-4,4 depremler de artçı tetikler
 KATMANLAR = ("gnss", "kucuk")
 EK_FAY = True
 EFSM_PAY = 0.5                              # EFSM20 moment hızının büyük kırılmalarla boşalan payı (varsayım)
@@ -56,6 +58,8 @@ INSAR = KLASOR / "insar_gerinim.csv"     # isteğe bağlı: enlem,boylam,gerinim
 SITE = KLASOR / "site"
 KARNE_SABLON = KLASOR / "karne_sablon.html"
 PANEL = KLASOR / "panel.html"
+KAYNAK = KLASOR / "kaynak_durumu.json"
+DUNYA_SON = KLASOR / "dunya_son.json"
 ARSIV = KLASOR / "arsiv_gecmis.json"
 ARSIV_SABLON = KLASOR / "arsiv_sablon.html"
 BILDIRIM = KLASOR / "bildirim_durumu.json"
@@ -160,8 +164,7 @@ def canli_guncelle():
     """AFAD (yedek: Kandilli) son depremlerini alır, arşivler ve USGS'te henüz olmayanları geçici olarak ekler."""
     c = canli.son_depremler()
     if c.empty:
-        print("Canlı listeler boş döndü")
-        return
+        raise OSError("canlı listeler boş döndü")
     canli.arsivle(c)
     SON.write_text(json.dumps(dict(alindi=datetime.now(timezone.utc).isoformat(), kaynak=c.kaynak.iloc[0], liste=[
         [z.isoformat(), round(e, 3), round(b, 3), round(h, 1), m, y] for z, e, b, h, m, y in
@@ -180,16 +183,58 @@ def canli_guncelle():
     print(f"{c.kaynak.iloc[0]}: {len(c)} son deprem, {len(ek)} tanesi geçici olarak kataloğa eklendi")
 
 
+def emsc_guncelle():
+    """EMSC'den son 60 günün M3+ depremleri: tetikleyici küçük depremler ve magma göstergesi için."""
+    simdi = pd.Timestamp.now(tz="UTC")
+    bas = simdi - timedelta(days=60)
+    q = canli.emsc_indir(bas, simdi, 3.0)
+    if q.empty:
+        raise ValueError("boş yanıt")
+    q = pd.DataFrame(dict(t=((q.time - EPOK).dt.total_seconds() / 86400).round(3), enlem=q.latitude.round(3), boylam=q.longitude.round(3), m=q.magnitude))
+    for yol, sec in ((KUCUK, q.m >= 3.45), (magma.DEPREM, (magma.yakin_mi(q.enlem, q.boylam) < magma.YARICAP).any(0))):
+        eski = pd.read_csv(yol)
+        gecici = yol.with_suffix(".tmp")
+        pd.concat([eski[eski.t < gun(bas)], q[sec]]).sort_values("t").to_csv(gecici, index=False)
+        os.replace(gecici, yol)
+    print(f"EMSC: son 60 günde {len(q)} adet M3+ deprem")
+
+
+def dunya_guncelle():
+    """USGS'ten dünyadaki M6+ depremler; arşive eklenir, panelde son 30 gün gösterilir."""
+    yol = KLASOR / "dunya_m6.csv"
+    eski = pd.read_csv(yol)
+    simdi = datetime.now(timezone.utc)
+    bas = simdi - timedelta(days=60)
+    q = urllib.parse.urlencode(dict(format="csv", starttime=bas.strftime("%Y-%m-%dT%H:%M:%S"), minmagnitude=6, orderby="time-asc"))
+    with urllib.request.urlopen(urllib.request.Request(f"{USGS}?{q}", headers={"User-Agent": "turkiye-deprem"}), timeout=60) as y:
+        g = pd.read_csv(io.BytesIO(y.read()))
+    yeni = g.rename(columns=dict(depth="depth_km", mag="magnitude", magType="magnitude_type"))
+    t = pd.to_datetime(eski.time, utc=True, format="ISO8601")
+    gecici = yol.with_suffix(".tmp")
+    pd.concat([eski[(t < bas) & ~eski.id.isin(yeni.id)], yeni[eski.columns]]).to_csv(gecici, index=False)
+    os.replace(gecici, yol)
+    son = g[pd.to_datetime(g.time, utc=True, format="ISO8601") > simdi - timedelta(days=30)].iloc[::-1]
+    DUNYA_SON.write_text(json.dumps(dict(alindi=simdi.isoformat(), liste=[[r.time, round(r.latitude, 2), round(r.longitude, 2), round(r.depth, 0),
+                         r.mag, str(r.place)] for r in son.itertuples()]), ensure_ascii=False), encoding="utf-8")
+    print(f"Dünya: son 30 günde {len(son)} adet M6+ deprem")
+
+
 def guncelle():
     """Kaynaklar birbirinden bağımsızdır: biri çökerse diğerleri sürer. Hepsi çökerse hata verir."""
     hata = []
-    for ad, is_ in (("USGS", usgs_guncelle), ("AFAD/Kandilli", canli_guncelle), ("Manyetik", faktorler.manyetik_guncelle)):
+    durum = json.loads(KAYNAK.read_text(encoding="utf-8")) if KAYNAK.exists() else {}
+    for ad, is_ in (("USGS", usgs_guncelle), ("AFAD/Kandilli", canli_guncelle), ("Manyetik", faktorler.manyetik_guncelle),
+                    ("EMSC", emsc_guncelle), ("Dünya", dunya_guncelle)):
+        simdi = datetime.now(timezone.utc).isoformat()
         try:
             is_()
+            durum[ad] = dict(son=simdi, tamam=True)
         except Exception as h:
             hata.append(ad)
+            durum[ad] = dict(durum.get(ad, {}), tamam=False, deneme=simdi)
             print(f"{ad} alınamadı: {h}")
-    if len(hata) == 3:
+    KAYNAK.write_text(json.dumps(durum, ensure_ascii=False), encoding="utf-8")
+    if len(hata) == 5:
         raise OSError("hiçbir kaynağa ulaşılamadı")
 
 
@@ -375,14 +420,41 @@ class ArkaPlan:
 
 
 class Model:
-    def __init__(self, teta, b, b_std, ap, kov=None, bilgi=None):
+    def __init__(self, teta, b, b_std, ap, kov=None, bilgi=None, kappa=0.0, katalog=None):
+        self.kappa, self.katalog = kappa, katalog
         self.teta, self.b, self.b_std, self.ap, self.kov, self.bilgi = teta, b, b_std, ap, kov, bilgi or {}
+
+
+_kucuk_onbellek = {}
+
+
+def kucuk_ebeveyn(d, son):
+    """
+    Tetikleyici olarak kullanılan M3,5-4,4 depremler (EMSC). Ana katalogdaki bir depremle aynı olanlar (60 sn, 50 km) çıkarılır.
+    Dönen: t, x, y, m sütunlu tablo.
+    """
+    if not (KUCUK_TETIK and KUCUK.exists()):
+        return None
+    an = (KUCUK.stat().st_mtime, len(d), float(d.t.max()) if len(d) else 0)
+    if an not in _kucuk_onbellek:
+        q = pd.read_csv(KUCUK)
+        q = q[(q.m < MC - DM / 2) & q.enlem.between(*ENLEM) & q.boylam.between(*BOYLAM)].sort_values("t")
+        q = q.assign(x=(q.boylam - LON0) * KX, y=(q.enlem - LAT0) * KY)
+        if len(d):
+            A = cKDTree(np.c_[d.t * 86400 / 60, d.x / 50, d.y / 50])
+            q = q[A.query(np.c_[q.t * 86400 / 60, q.x / 50, q.y / 50], p=np.inf)[0] > 1]
+        _kucuk_onbellek.clear()
+        _kucuk_onbellek[an] = q[["t", "x", "y", "m"]].reset_index(drop=True)
+    q = _kucuk_onbellek[an]
+    return q[q.t < son]
 
 
 def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
     """son gününe kadarki depremlerle ETAS parametrelerini ve arka plan haritasını kestirir."""
+    kq = kucuk_ebeveyn(d, son)
     d = d[d.t < son]
     t, x, y, m = (d[k].to_numpy() for k in "txym")
+    kucuklu = kq is not None and len(kq) > 300
     bas, n = gun(OGRENME), len(t)
     if n < 50:
         raise ValueError("Eğitim için yeterli deprem yok")
@@ -396,6 +468,24 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
     dt_, r2_ = dt[i_h, i_k], (x[i_h] - x[i_k]) ** 2 + (y[i_h] - y[i_k]) ** 2
     dm, R2 = m - MC, sinir_uzakligi(x, y) ** 2
     hedef_no = np.nonzero(hedef)[0]
+    kt, kx, ky, km_ = (kq[k].to_numpy() for k in "txym") if kucuklu else (np.empty(0),) * 4
+    ki_h, ki_k = [], []
+    for j in range(0, len(kt), 2000):        # 150 km içindeki önceki küçük depremler
+        u = slice(j, j + 2000)
+        a_, b_ = np.nonzero((t[:, None] > kt[u]) & hedef[:, None] & (np.hypot(x[:, None] - kx[u], y[:, None] - ky[u]) < 150))
+        ki_h.append(a_)
+        ki_k.append(b_ + j)
+    ki_h, ki_k = (np.concatenate(q) if q else np.empty(0, int) for q in (ki_h, ki_k))
+    kdt, kr2 = t[ki_h] - kt[ki_k], (x[ki_h] - kx[ki_k]) ** 2 + (y[ki_h] - ky[ki_k]) ** 2
+
+    def kucuk_tetik(teta, kap):
+        """Küçük depremlerin katkısı; kap, büyüklük bağıntısının M4,5 altına uzatılmasına göre çarpandır."""
+        if not len(kt):
+            return 0.0, 0.0
+        _, K, c, p, D, q, a = coz(teta)
+        g = kap * K * np.exp(a * (km_ - MC))
+        lam = np.bincount(ki_h, g[ki_k] * (p - 1) / c * (1 + kdt / c) ** -p * (q - 1) / (np.pi * D) * (1 + kr2 / D) ** -q, n)
+        return lam, (g * (omori_cdf(son - kt, c, p) - omori_cdf(np.maximum(bas - kt, 0), c, p))).sum()
 
     def tetikleme(teta):
         _, K, c, p, D, q, a = coz(teta)
@@ -404,30 +494,34 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
                 * (q - 1) / (np.pi * dd[i_k]) * (1 + r2_ / dd[i_k]) ** -q)
 
     def kayip(teta, u):
+        teta, lk = teta[:7], teta[7]
         mu, K, c, p, D, q, a = coz(teta)
-        lam = mu * u + np.bincount(i_h, tetikleme(teta), n)
+        k_lam, k_bek = kucuk_tetik(teta, math.exp(lk))
+        lam = mu * u + np.bincount(i_h, tetikleme(teta), n) + k_lam
         dd = D * np.exp(GAMMA * dm)
         icerde = (1 - (1 + R2 / dd[:, None]) ** (1 - q)).mean(1)
         zaman = omori_cdf(son - t, c, p) - omori_cdf(bas - t, c, p)
-        beklenen = mu * (son - bas) + (K * np.exp(a * dm) * zaman * icerde).sum()
-        ceza = 0.5 * (((teta - ONSEL_ORT) / ONSEL_STD) ** 2).sum()
+        beklenen = mu * (son - bas) + (K * np.exp(a * dm) * zaman * icerde).sum() + k_bek
+        ceza = 0.5 * (((teta - ONSEL_ORT) / ONSEL_STD) ** 2).sum() + 0.5 * lk ** 2
         ceza += 1e3 * max(0.0, dallanma(teta, b) - 0.95) ** 2
         return -np.log(lam[hedef_no]).sum() + beklenen + ceza
 
-    w, teta = np.ones(n), (ONSEL_ORT if ilk_teta is None else ilk_teta).copy()
+    w, teta = np.ones(n), np.r_[ONSEL_ORT if ilk_teta is None else ilk_teta[:7], 0.0]
+    alt_, ust_ = np.r_[ONSEL_ORT - 5 * ONSEL_STD, -5.0], np.r_[ONSEL_ORT + 5 * ONSEL_STD, 3.0]
     for _ in range(tur):   # arka plan / artçı ayrımı ile parametreler sırayla yenilenir
         ap = ArkaPlan(x, y, w, gerinim=gerinim)
         u = ap.depremlerde()
         s = minimize(kayip, teta, args=(u,), method="L-BFGS-B",
-                     bounds=list(zip(ONSEL_ORT - 5 * ONSEL_STD, ONSEL_ORT + 5 * ONSEL_STD)))
+                     bounds=list(zip(alt_, ust_)))
         teta = s.x
         mu = math.exp(teta[0])
-        w = mu * u / (mu * u + np.bincount(i_h, tetikleme(teta), n))
+        w = mu * u / (mu * u + np.bincount(i_h, tetikleme(teta[:7]), n) + kucuk_tetik(teta[:7], math.exp(teta[7]))[0])
     ap = ArkaPlan(x, y, w, gerinim=gerinim)
+    kappa, teta = math.exp(teta[7]) if len(kt) else 0.0, teta[:7]
     kov = None
     if belirsizlik:
         h, k = 1e-2, len(teta)
-        f = lambda v: kayip(v, u)
+        f = lambda v: kayip(np.r_[v, math.log(max(kappa, 1e-6))], u)
         E, H = np.eye(k) * h, np.zeros((k, k))
         for i in range(k):
             for j in range(i, k):
@@ -438,8 +532,8 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
     mu, K, c, p, D, q, a = coz(teta)
     bilgi = dict(deprem=n, mu_yil=mu * 365.25, K=K, c_gun=c, p=p, D_km2=D, q=q, alfa=a, b=b,
                  b_std=b_std, dallanma=dallanma(teta, b), arka_plan_orani=float(w.mean()), gnss_payi=float(ap.pay[0]) if len(ap.pay) else 0.0, paylar=dict(zip(ap.katmanlar, ap.pay.tolist())),
-                 yakinsadi=bool(s.success))
-    return Model(teta, b, b_std, ap, kov, bilgi)
+                 yakinsadi=bool(s.success), kucuk_kat=kappa, kucuk_sayi=len(kt), kucuk_pay=float(1 - w.mean()) if len(kt) else 0.0)
+    return Model(teta, b, b_std, ap, kov, bilgi, kappa, d)
 
 
 def gunluk_beklenen(model, d, g0, g1):
@@ -761,6 +855,17 @@ def benzet(model, d, t0, sure, n, rng, teta=None, b=None, faylar=()):
     as_, am = rng.integers(0, n, len(i)), buyukluk(len(i))
     parcalar.append((as_, at, ax, ay, am, np.zeros(len(i), bool)))
 
+    # 2b) M3,5-4,4 depremlerin bu penceredeki artçıları (sakin dönem hesabında katalog boştur, bunlar da katılmaz)
+    if model.kappa > 0 and len(d):
+        kq = kucuk_ebeveyn(d, t0)
+        if kq is not None and len(kq):
+            qt, qm = kq.t.to_numpy(), kq.m.to_numpy()
+            a1, u1 = omori_cdf(t0 - qt, c, p), omori_cdf(t0 + sure - qt, c, p)
+            i = np.repeat(np.arange(len(qt)), rng.poisson(model.kappa * K * np.exp(a * (qm - MC)) * (u1 - a1) * n))
+            at = qt[i] + omori_ters(a1[i] + rng.random(len(i)) * (u1[i] - a1[i])) - t0
+            ax, ay = konum(kq.x.to_numpy()[i], kq.y.to_numpy()[i], np.full(len(i), MC))
+            parcalar.append((rng.integers(0, n, len(i)), at, ax, ay, buyukluk(len(i)), np.zeros(len(i), bool)))
+
     def ek_artci(pt, pm, kopya):
         """M7+ depremlerin ilk BUYUK_GUN gününde, çarpanın gerektirdiği ek artçılar: (ebeveyn no, zaman)."""
         e = np.nonzero((pm >= BUYUK_M) & (pt > -BUYUK_GUN))[0]
@@ -1009,6 +1114,15 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
             "yerler": yerler,
             "alan": alan,
             "bolge": bolge,}
+    try:
+        sonuc["magma"] = magma.bugun(t0)
+        k_ = np.ones(NX * NY)
+        k_[[i for i, _ in sonuc["magma"]["hucre"]]] = [v for _, v in sonuc["magma"]["hucre"]]
+        h_ = -np.log1p(-np.minimum(np.array(sonuc["ufuklar"]["1"]["alan"]["4.5"]), 0.999))
+        magma_oran = float((h_ * k_).sum() / h_.sum())
+    except Exception as h:
+        print(f"Magma göstergesi hesaplanamadı: {h}")
+        sonuc["magma"], magma_oran = None, None
     sonuc["sira"] = sira_etkisi(parcalar, durum, t0)
     try:
         my = manyetik_etki(model, d, t0)
@@ -1020,7 +1134,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         f["yillik_bar"] = GERILIM_DUSUMU / math.sqrt(f["T"][0] * f["T"][1])
         f["birikim"] = None if f["gecen"] is None else max(f["gecen"] * f["yillik_bar"] + f["yuk"], 0.0)
     if kaydet:
-        karne.dondur(simdi, {e: v["olasilik"] for e, v in sonuc["ufuklar"]["7"]["bolge"].items()}, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None)
+        karne.dondur(simdi, {e: v["olasilik"] for e, v in sonuc["ufuklar"]["7"]["bolge"].items()}, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None, magma_oran)
     sonuc["karne"] = karne.esle(d[d.t < t0], t0, BU)
     sonuc["yeni_buyukler"] = [[e.id, e.zaman.isoformat(), float(e.m), e.latitude, e.longitude]
                               for e in d[(d.t < t0) & (d.t > t0 - 30) & (d.m >= 5.5)].itertuples()]
@@ -1058,6 +1172,9 @@ def panel_yaz(sonuc, d):
             "gerinim": None if (g := gerinim_haritasi()) is None else np.round(g, 1).tolist(),
             "karne_gecmis": json.loads((KLASOR / "karne_gecmis.json").read_text(encoding="utf-8")) if (KLASOR / "karne_gecmis.json").exists() else None,
             "veri_testi": json.loads((KLASOR / "veri_testi.json").read_text(encoding="utf-8")) if (KLASOR / "veri_testi.json").exists() else None,
+            "kaynak": json.loads(KAYNAK.read_text(encoding="utf-8")) if KAYNAK.exists() else {},
+            "dunya_son": json.loads(DUNYA_SON.read_text(encoding="utf-8")) if DUNYA_SON.exists() else None,
+            "manyetik_son": pd.read_csv(faktorler.MANYETIK).tarih.iloc[-1],
             "uzun": json.loads((KLASOR / "uzun_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "uzun_sinama.json").exists() else None,
             "dunya": json.loads((KLASOR / "dunya_ogrenimi.json").read_text(encoding="utf-8")) if (KLASOR / "dunya_ogrenimi.json").exists() else None,
             "il_yeri": json.loads(ILLER.read_text(encoding="utf-8")) if ILLER.exists() else [],
@@ -1072,6 +1189,15 @@ def panel_yaz(sonuc, d):
     k = json.dumps(dict(uretim=sonuc["uretim"], canli=sonuc["karne"], gecmis=json.loads(gecmis.read_text(encoding="utf-8"))
                         if gecmis.exists() else None, esik=karne.UYARI, harita=dis), ensure_ascii=False, separators=(",", ":"))
     (SITE / "karne.json").write_text(k, encoding="utf-8")
+    (SITE / "durum.json").write_text(json.dumps(dict(uretim=sonuc["uretim"])), encoding="utf-8")
+    # Formüller sayfası: bugünkü parametre değerleriyle
+    b_, my_, mg_, si_ = sonuc["model"], sonuc["manyetik"] or {}, sonuc["magma"] or {}, veri["sinama"] or {}
+    f_ = dict({q: b_.get(q) for q in ("b", "b_std", "mu_yil", "K", "alfa", "c_gun", "p", "D_km2", "q", "kucuk_kat")}, uretim=sonuc["uretim"],
+              pay_kucuk=100 * b_["paylar"].get("kucuk", 0), pay_gnss=100 * b_["paylar"].get("gnss", 0), q_bir=sonuc["birlikte"]["q"],
+              mn_beta=my_.get("beta"), mn_se=my_.get("se"), mn_kat=my_.get("carpan"), mg_beta=mg_.get("beta"), mg_se=mg_.get("se"),
+              kazanc=si_.get("kazanc_guncel"), brier=si_.get("brier"), brier0=si_.get("brier_sabit_oran"))
+    (SITE / "yontem.html").write_text((KLASOR / "yontem_sablon.html").read_text(encoding="utf-8").replace(
+        "/*VERI*/null", json.dumps(f_, default=float)), encoding="utf-8")
     # Geçmiş tahminler sayfası: geriye dönük haftalar + canlı günler + gerçekleşen depremler
     if ARSIV.exists():
         canli_, eski_kayit = [], {}
@@ -1100,7 +1226,7 @@ def poisson_ll(oran, say):
 
 
 def sina(ilk="2020-01-01", son=None, pencere=7, n=200_000, tohum=7, fayli=True, gnssli=True,
-         gerilimli=True, yaz=True, gnss_son=2023.1, birlikte=True, katman=None):
+         gerilimli=True, yaz=True, gnss_son=2023.1, birlikte=True, katman=None, harita_sakla=None):
     """
     Gerçekçi geçmiş testi: her yılın başında yalnızca o ana kadarki veriyle yeniden eğitir,
     her hafta yalnızca geçmiş depremleri kullanarak gelecek haftayı tahmin eder.
@@ -1137,6 +1263,8 @@ def sina(ilk="2020-01-01", son=None, pencere=7, n=200_000, tohum=7, fayli=True, 
         oran = arka + np.bincount(hucre_no(x[~ab], y[~ab]), minlength=NX * NY).reshape(NY, NX) / n
         h = d[(d.t >= t0) & (d.t < t0 + pencere)]
         say = np.bincount(hucre_no(h.x, h.y), minlength=NX * NY).reshape(NY, NX)
+        if harita_sakla is not None:
+            harita_sakla.append((t0, oran.astype(np.float32), say.astype(np.int16)))
         sat.append(dict(hafta=tarih.date().isoformat(), gozlenen=len(h), beklenen=oran.sum(),
                         beklenen_guncel=guncel.sum(), beklenen_sabit=sabit.sum(),
                         ll_etas=poisson_ll(oran, say), ll_guncel=poisson_ll(guncel, say),
@@ -1307,6 +1435,7 @@ def main():
     elif k.komut == "sina":
         _, o = sina()
         print(uzun_sina())
+        print(magma.ogren())
         ozet_, arsiv, *_ = karne.gecmis(BU)
         (KLASOR / "karne_gecmis.json").write_text(json.dumps(ozet_, ensure_ascii=False), encoding="utf-8")
         ARSIV.write_text(json.dumps(arsiv, separators=(",", ":")), encoding="utf-8")

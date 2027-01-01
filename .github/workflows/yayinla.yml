@@ -32,7 +32,7 @@ jobs:
         run: |
           python3 -m venv /tmp/ortam
           /tmp/ortam/bin/pip install -q -r requirements.txt
-      - name: Veriyi çek          # üç kaynak birden çökerse burada durur, sitede son sağlam sürüm kalır
+      - name: Veriyi çek          # bütün kaynaklar birden çökerse burada durur, sitede son sağlam sürüm kalır
         run: /tmp/ortam/bin/python turkiye_deprem.py guncelle
       - name: Tahmini hesapla
         env:
@@ -50,8 +50,8 @@ jobs:
       - name: Siteyi hazırla
         run: |
           mkdir -p yayin
-          sed 's#site/\(tahmin-karnesi\|gecmis\).html#\1.html#g' panel.html > yayin/index.html
-          cp site/tahmin-karnesi.html site/gecmis.html site/karne.json yayin/
+          sed 's#site/\(tahmin-karnesi\|gecmis\|yontem\).html#\1.html#g' panel.html > yayin/index.html
+          cp site/*.html site/*.json yayin/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: yayin

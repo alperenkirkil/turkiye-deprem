@@ -71,6 +71,13 @@ def emsc_coz(metin):
     return pd.DataFrame(sat, columns=SUTUN)
 
 
+def emsc_indir(bas, son, en_az):
+    """Verilen aralıkta Türkiye çevresindeki EMSC depremleri."""
+    q = urllib.parse.urlencode({"format": "json", "start": f"{bas:%Y-%m-%dT%H:%M:%S}", "end": f"{son:%Y-%m-%dT%H:%M:%S}", "minlat": 35.5,
+                                "maxlat": 42.5, "minlon": 25.3, "maxlon": 45, "minmag": en_az, "limit": 20000})
+    return emsc_coz(_oku(f"{EMSC}?{q}").decode("utf-8", errors="replace"))
+
+
 def son_depremler(gun=7):
     """Son depremler, yeniden eskiye. Sırayla AFAD, Kandilli, EMSC; yanıt vermeyen ya da boş dönen atlanır."""
     simdi = pd.Timestamp.now(tz="UTC")
