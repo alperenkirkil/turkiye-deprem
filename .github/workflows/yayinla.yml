@@ -34,10 +34,12 @@ jobs:
       - name: Veriyi çek          # üç kaynak birden çökerse burada durur, sitede son sağlam sürüm kalır
         run: /tmp/ortam/bin/python turkiye_deprem.py guncelle
       - name: Tahmini hesapla
-        run: /tmp/ortam/bin/python turkiye_deprem.py tahmin
+        env:
+          BILDIRIM: ${{ secrets.BILDIRIM }}    # isteğe bağlı: ntfy.sh adresi
+        run: /tmp/ortam/bin/python turkiye_deprem.py tahmin ${BILDIRIM:+--bildirim "$BILDIRIM"}
       - name: Günün dondurulan tahminini depoya kaydet
         run: |
-          if [ -n "$(git status --porcelain gunluk kayit_defteri.csv)" ]; then
+          if [ -n "$(git status --porcelain gunluk kayit_defteri.csv bildirim_durumu.json)" ]; then
             git config user.name "tahmin-robotu"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A

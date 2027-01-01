@@ -55,7 +55,7 @@ def dondur(simdi, kare5, kare6, uzun5, beklenen_gun, manyetik_carpan):
         return False
     metin = json.dumps(dict(uretim=simdi.isoformat(), sure_gun=SURE, uyari_esigi=UYARI, kare_M5=np.round(kare5, 6).tolist(),
                             kare_M6=np.round(kare6, 7).tolist(), uzun_donem_M5=np.round(uzun5, 6).tolist(),
-                            beklenen_M45_1gun=round(float(beklenen_gun), 5), manyetik_carpan=round(float(manyetik_carpan), 4)))
+                            beklenen_M45_1gun=round(float(beklenen_gun), 5), manyetik_carpan=None if manyetik_carpan is None else round(float(manyetik_carpan), 4)))
     yol.write_text(metin, encoding="utf-8")
     # Özet (sha256) zinciri: eski bir tahmin sonradan değiştirilirse defterle uyuşmaz
     onceki = DEFTER.read_text(encoding="utf-8").strip().splitlines()[-1].split(",")[-1] if DEFTER.exists() else ""
@@ -124,7 +124,7 @@ def esle(d, t_simdi, td):
         if q["t"] + 1 <= t_simdi:
             pay = bit - q["t"]
             sonuc["beklenen"] += q["beklenen_M45_1gun"] * pay
-            sonuc["beklenen_manyetik"] += q["beklenen_M45_1gun"] * q["manyetik_carpan"] * pay
+            sonuc["beklenen_manyetik"] += q["beklenen_M45_1gun"] * (q["manyetik_carpan"] or 1.0) * pay
             sonuc["gozlenen"] += int(((t > q["t"]) & (t <= bit)).sum())
     sonuc["aralik"] = poisson_araligi(sonuc["gozlenen"])
     return sonuc

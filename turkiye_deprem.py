@@ -49,6 +49,7 @@ INSAR = KLASOR / "insar_gerinim.csv"     # isteğe bağlı: enlem,boylam,gerinim
 SITE = KLASOR / "site"
 KARNE_SABLON = KLASOR / "karne_sablon.html"
 PANEL = KLASOR / "panel.html"
+BILDIRIM = KLASOR / "bildirim_durumu.json"
 SABLON = KLASOR / "panel_sablon.html"
 
 # ---- Ayarlar ---------------------------------------------------------------
@@ -793,7 +794,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         f["yillik_bar"] = GERILIM_DUSUMU / math.sqrt(f["T"][0] * f["T"][1])
         f["birikim"] = None if f["gecen"] is None else max(f["gecen"] * f["yillik_bar"] + f["yuk"], 0.0)
     if kaydet:
-        karne.dondur(simdi, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else 1.0)
+        karne.dondur(simdi, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None)
     sonuc["karne"] = karne.esle(d[d.t < t0], t0, BU)
     sonuc["yeni_buyukler"] = [[e.id, e.zaman.isoformat(), float(e.m), e.latitude, e.longitude]
                               for e in d[(d.t < t0) & (d.t > t0 - 30) & (d.m >= 5.5)].itertuples()]
@@ -839,8 +840,9 @@ def panel_yaz(sonuc, d):
     # Web sitesi için tek başına çalışan karne sayfası ve ham verisi
     SITE.mkdir(exist_ok=True)
     gecmis = KLASOR / "karne_gecmis.json"
+    dis = dict(boylam=BOYLAM, enlem=ENLEM, sinir=veri["harita"].get("sinir", []), iller=veri["harita"].get("iller", [])) if veri["harita"] else None
     k = json.dumps(dict(uretim=sonuc["uretim"], canli=sonuc["karne"], gecmis=json.loads(gecmis.read_text(encoding="utf-8"))
-                        if gecmis.exists() else None, esik=karne.UYARI), ensure_ascii=False, separators=(",", ":"))
+                        if gecmis.exists() else None, esik=karne.UYARI, harita=dis), ensure_ascii=False, separators=(",", ":"))
     (SITE / "karne.json").write_text(k, encoding="utf-8")
     (SITE / "tahmin-karnesi.html").write_text(
         KARNE_SABLON.read_text(encoding="utf-8").replace("/*VERI*/null", k.replace("</", "<\\/")), encoding="utf-8")
@@ -975,7 +977,10 @@ def bildir(adres, baslik, metin):
 
 def bildirim_metni(onceki, sonuc):
     """Yeni M5,5+ deprem ya da düzey değişimi varsa metin, yoksa None."""
-    yeni = [z for z in sonuc["yeni_buyukler"] if onceki is not None and z[0] not in onceki["gorulen"]]
+    def goruldu(z):     # aynı deprem önce AFAD, sonra USGS kimliğiyle gelir; zamana göre eşleştir
+        return any(abs(pd.Timestamp(z[1]) - pd.Timestamp(g)) < pd.Timedelta(seconds=120) for g in onceki["gorulen"])
+
+    yeni = [z for z in sonuc["yeni_buyukler"] if onceki is not None and not goruldu(z)]
     parca = []
     for _, zaman, m, en, bo in yeni:
         parca.append(f"M{m} deprem oldu ({zaman[:16]} UTC, {en:.2f}K {bo:.2f}D).")
@@ -991,6 +996,22 @@ def bildirim_metni(onceki, sonuc):
             parca.append("Kırılmaya yaklaşan parçalar: " + ", ".join(y) + ".")
     parca.append("Bu bir uyarı değildir; AFAD'ı izleyin.")
     return " ".join(parca)
+
+
+def bildirim_durumu(sonuc):
+    return dict(duzey=sonuc["duzey"]["ad"], gorulen=[z[1] for z in sonuc["yeni_buyukler"]])
+
+
+def bir_kez_bildir(sonuc, adres):
+    """Zamanlanmış çalışmalar için: önceki durumu dosyadan okur, değişiklik varsa bildirir, yeni durumu yazar."""
+    onceki = json.loads(BILDIRIM.read_text(encoding="utf-8")) if BILDIRIM.exists() else None
+    metin = bildirim_metni(onceki, sonuc)
+    if metin:
+        print(metin)
+        if adres:
+            bildir(adres, "Türkiye deprem olasılık izleme", metin)
+    if onceki is None or metin:
+        BILDIRIM.write_text(json.dumps(bildirim_durumu(sonuc), ensure_ascii=False), encoding="utf-8")
 
 
 def main():
@@ -1010,7 +1031,7 @@ def main():
     if k.komut == "guncelle" or not KATALOG.exists():
         guncelle()
     if k.komut == "tahmin":
-        tahmin()
+        bir_kez_bildir(tahmin(), k.bildirim)
     elif k.komut == "sina":
         _, o = sina()
         (KLASOR / "karne_gecmis.json").write_text(json.dumps(karne.gecmis(BU)[0], ensure_ascii=False), encoding="utf-8")
@@ -1029,7 +1050,7 @@ def main():
                     print(metin)
                     if k.bildirim:
                         bildir(k.bildirim, "Türkiye deprem olasılık izleme", metin)
-                onceki = dict(duzey=sonuc["duzey"]["ad"], gorulen={z[0] for z in sonuc["yeni_buyukler"]})
+                onceki = bildirim_durumu(sonuc)
             except Exception as h:
                 print(f"Tahmin üretilemedi: {h}")
             time.sleep(max(k.dakika, 5) * 60)

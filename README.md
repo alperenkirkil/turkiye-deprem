@@ -32,6 +32,7 @@ Bilgisayarınızın açık kalması gerekmez. `.github/workflows/yayinla.yml` ya
 3. **Add file > Upload files** ile bu klasörün *içindekileri* sürükleyin (`.github` klasörü dahil) ve **Commit changes** deyin.
 4. **Actions** sekmesinde çalışmanın bitmesini bekleyin. Site adresi: `https://KULLANICI.github.io/DEPO/`; karne: `.../tahmin-karnesi.html`.
 
+- Telefona bildirim için: **Settings > Secrets and variables > Actions > New repository secret**, ad `BILDIRIM`, değer `https://ntfy.sh/zor-bir-ad`. Aynı adı ntfy uygulamasında izleyin.
 - Depo herkese açık olduğu için kod ve veriler de görünür. Parola ya da gizli bildirim adresi koymayın.
 - Günün dondurulan tahmini depoya kaydedilir; kaydın tarihi GitHub'da da görünür.
 - Bilgisayarınızda ayrıca `surekli` çalıştırmayın; iki ayrı günlük kayıt oluşur.

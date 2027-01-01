@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Deprem tahmin karnesi</title>
+<meta name="description" content="Türkiye deprem olasılıklarının sonradan ne kadar tuttuğu: yakalananlar da kaçırılanlar da.">
+<meta property="og:title" content="Deprem tahmin karnesi">
+<meta property="og:description" content="Türkiye deprem olasılıklarının sonradan ne kadar tuttuğu: yakalananlar da kaçırılanlar da.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6e63'/%3E%3Cpath d='M3 17h6l3-9 5 17 4-12 2 4h6' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{--zemin:#f6f7f6;--kart:#fff;--yazi:#1b2422;--soluk:#5b6764;--cizgi:#d9dfdc;--vurgu:#0b6e63;--kirmizi:#a3341f}
 @media (prefers-color-scheme:dark){:root{--zemin:#121817;--kart:#1b2322;--yazi:#e8eeec;--soluk:#a2afab;--cizgi:#33403d;--vurgu:#62c9ba;--kirmizi:#ff8d73}}
@@ -14,15 +18,20 @@ p{margin:0 0 10px;max-width:72ch}.soluk{color:var(--soluk);font-size:.9rem}.kutu
 button[aria-pressed=true]{background:var(--vurgu);border-color:var(--vurgu);color:var(--zemin);font-weight:600}button:focus-visible{outline:3px solid var(--vurgu);outline-offset:2px}
 .tablo{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.95rem}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--cizgi);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}th{white-space:normal;vertical-align:bottom;color:var(--soluk);font-weight:600}.iyi{color:var(--vurgu);font-weight:600}.kotu{color:var(--kirmizi)}
+#harita{display:block;width:100%;min-width:680px;height:auto;background:var(--kart);border:1px solid var(--cizgi);border-radius:8px}.lej{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px}.lej span{display:inline-flex;gap:6px;align-items:center}circle[tabindex]{cursor:pointer}circle[tabindex]:focus-visible{outline:3px solid var(--yazi)}
 </style>
 </head>
 <body>
 <main>
+<p id="geri" hidden><a href="./" style="color:var(--vurgu)">← Güncel olasılıklar ve harita</a></p>
 <h1>Deprem tahmin karnesi</h1>
 <p class="soluk" id="z"></p>
 <div class="kutu">Bu sayfa bir uyarı değildir. Olasılıkların sonradan ne kadar tuttuğunu gösterir; tutanlar da kaçanlar da listelenir. Resmî bilgi için AFAD’ı izleyin.</div>
 <p id="ozet" style="font-size:1.1rem"></p>
 <div class="sec" id="sec" role="group" aria-label="Liste"></div>
+<section id="hk" hidden><div class="tablo"><svg id="harita" role="img" aria-label="Listedeki depremlerin Türkiye haritasındaki yerleri"></svg></div>
+<p class="soluk lej"><span><svg viewBox="0 0 16 16" width="16"><circle cx="8" cy="8" r="6" fill="var(--vurgu)"/></svg>Önceden yüksek olasılık verildi</span><span><svg viewBox="0 0 16 16" width="16"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--kirmizi)" stroke-width="2"/></svg>Kaçırıldı</span><span id="kl" hidden><svg viewBox="0 0 20 16" width="20"><rect x="2" y="2" width="16" height="12" fill="none" stroke="var(--vurgu)" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Canlı kayıtta yüksek olasılık verilen kare</span><span>Daire büyüdükçe deprem büyür.</span></p>
+<p id="bilgi" class="soluk" aria-live="polite">Ayrıntı için bir daireye dokunun.</p></section>
 <div class="tablo"><table id="liste"></table></div>
 <p class="soluk" id="not" style="margin-top:8px"></p>
 <section id="uyari"></section>
@@ -39,9 +48,18 @@ const T=D.filter(d=>d.yuksek),K=D.filter(d=>!d.yuksek);
 const oz=(l)=>`${l.length} adet M5+ depremin <span class="iyi">${l.filter(d=>d.yuksek).length} tanesi önceden yüksek olasılık almış</span>, <span class="kotu">${l.filter(d=>!d.yuksek).length} tanesi kaçmış</span>`;
 $("ozet").innerHTML=(G?`<b>Geriye dönük test (2020–2026):</b> ${oz(G.depremler)}.<br>`:"")+`<b>Canlı kayıt:</b> ${C.depremler.length?oz(C.depremler):`${C.gun} günlük kayıt var, henüz eşleşen M5+ deprem yok`}.`;
 const L={t:["Önceden yüksek olasılık verilenler",T],k:["Kaçırılanlar",K],h:["Tümü",D]};
-function goster(a){document.querySelectorAll("#sec button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.a===a));
+const NS="http://www.w3.org/2000/svg",H=V.harita;let noktalar;
+if(location.protocol.startsWith("http")&&window===window.top)$("geri").hidden=false;
+if(H){$("hk").hidden=false;const [b0,b1]=H.boylam,[e0,e1]=H.enlem,k=1000/(b1-b0),ky=k/Math.cos((e0+e1)/2*Math.PI/180),svg=$("harita");svg.setAttribute("viewBox",`0 0 1000 ${(e1-e0)*ky}`);
+ const px=b=>(b-b0)*k,py=e=>(e1-e)*ky,ek=(t,o,y=svg)=>{const e=document.createElementNS(NS,t);for(const q in o)e.setAttribute(q,o[q]);y.appendChild(e);return e};
+ const yol=l=>l.map((p,i)=>(i?"L":"M")+px(p[0]).toFixed(1)+" "+py(p[1]).toFixed(1)).join("");
+ ek("path",{d:H.iller.map(yol).join(""),fill:"none",stroke:"var(--cizgi)","stroke-width":.8});ek("path",{d:H.sinir.map(yol).join(""),fill:"none",stroke:"var(--soluk)","stroke-width":1.3});
+ $("kl").hidden=!C.uyarilar.length;C.uyarilar.forEach(u=>{const q=u.kare;ek("rect",{x:px(q[0]),y:py(q[3]),width:(q[2]-q[0])*k,height:(q[3]-q[1])*ky,fill:"none",stroke:"var(--vurgu)","stroke-width":1.5,"stroke-dasharray":"6 4"})});
+ const g=ek("g",{});noktalar=l=>{g.replaceChildren();[...l].sort((a,b)=>a.yuksek-b.yuksek||b.m-a.m).forEach(d=>{const c=ek("circle",{cx:px(d.boylam),cy:py(d.enlem),r:4+4.5*(d.m-5),fill:d.yuksek?"var(--vurgu)":"transparent",stroke:d.yuksek?"var(--kart)":"var(--kirmizi)","stroke-width":d.yuksek?1:1.8,tabindex:0,role:"button","aria-label":`M${sayi(d.m,1)}, ${tarih(d.zaman)}`},g);
+  c.onclick=c.onfocus=c.onmouseenter=()=>{$("bilgi").textContent=`${tarih(d.zaman)}, M${sayi(d.m,1)}: önceden verilen 7 günlük olasılık ${yuz(d.p)}, bölge ortalamasının ${sayi(d.kat,d.kat<10?1:0)} katı. ${d.yuksek?"Yüksek olasılık verilmişti":"Kaçırıldı"} (${d.canli?"canlı kayıt":"geriye dönük"}).`}})}}
+function goster(a){if(noktalar)noktalar(L[a][1]);document.querySelectorAll("#sec button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.a===a));
  $("liste").innerHTML=`<thead><tr><th>Deprem</th><th>Büyüklük</th><th>Enlem, boylam</th><th>Önceden verilen olasılık</th><th>Bölge ortalamasının katı</th><th>Kayıt</th></tr></thead><tbody>${L[a][1].map(d=>`<tr><td>${tarih(d.zaman)}</td><td>${sayi(d.m,1)}</td><td>${sayi(d.enlem,2)}, ${sayi(d.boylam,2)}</td><td class="${d.yuksek?"iyi":"kotu"}">${yuz(d.p)}</td><td>${sayi(d.kat,d.kat<10?1:0)}</td><td>${d.canli?"canlı":"geriye dönük"}</td></tr>`).join("")||'<tr><td colspan="6">Henüz kayıt yok.</td></tr>'}</tbody>`}
-for(const a in L){const b=document.createElement("button");b.textContent=`${L[a][0]} (${L[a][1].length})`;b.dataset.a=a;b.onclick=()=>goster(a);$("sec").appendChild(b)}goster("t");
+for(const a in L){const b=document.createElement("button");b.textContent=`${L[a][0]} (${L[a][1].length})`;b.dataset.a=a;b.onclick=()=>goster(a);$("sec").appendChild(b)}goster(H?"h":"t");
 $("not").innerHTML=`“Yüksek olasılık”: depremin olduğu yaklaşık 130 × 110 km’lik karede, depremden önceki son tahminde 7 günlük M5+ olasılığının ${yuz(V.esik)} veya üstünde olması. “Canlı” kayıtlar deprem olmadan önce dondurulmuştur${C.ilk?` (başlangıç ${tarih(C.ilk)}, kayıt zinciri ${C.denetim?"sağlam":"<b>BOZULMUŞ</b>"})`:""}. “Geriye dönük” olanlar bugünkü programın geçmiş veriyle çalıştırılmasıdır; gerçek zamanlı tahmin değildir.`;
 if(C.uyarilar.length){const D2={tuttu:"tuttu",bosa:"boşa çıktı",suruyor:"sürüyor"};$("uyari").innerHTML=`<h2>Canlı kayıtta yüksek olasılık verilen kareler</h2><div class="tablo"><table><thead><tr><th>İlk tahmin</th><th>Kare (enlem; boylam)</th><th>En yüksek olasılık</th><th>Durum</th></tr></thead><tbody>${C.uyarilar.map(u=>`<tr><td>${tarih(u.ilk)}</td><td>${sayi(u.kare[1],1)}–${sayi(u.kare[3],1)}; ${sayi(u.kare[0],1)}–${sayi(u.kare[2],1)}</td><td>${yuz(u.p)}</td><td>${D2[u.durum]}</td></tr>`).join("")}</tbody></table></div>`}
 if(G)$("tablo").innerHTML=`<h2>Eşik değişirse ne olur? (geriye dönük, ${G.hafta} hafta)</h2><div class="tablo"><table><thead><tr><th>Olasılık eşiği</th><th>Verilen uyarı (kare × hafta)</th><th>Tutan</th><th>Boşa çıkan</th><th>Yakalanan deprem</th></tr></thead><tbody>${G.tablo.map(t=>`<tr><td>${yuz(t.esik)}</td><td>${t.uyari}</td><td>${t.tutan}</td><td>${t.uyari-t.tutan}</td><td>${t.yakalanan} / ${t.deprem}</td></tr>`).join("")}</tbody></table></div><p class="soluk" style="margin-top:8px">Yakalananlar artçılar ve süren deprem fırtınalarıdır (2023 Kahramanmaraş, 2025 Santorini çevresi gibi). 2020’den beri M6,5 ve üstü hiçbir ana şok önceden yakalanmadı.</p>`;

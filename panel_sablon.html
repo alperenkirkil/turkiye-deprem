@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Türkiye Deprem Olasılık İzleme</title>
+<meta name="description" content="Türkiye için 1, 7 ve 30 günlük deprem olasılıkları, harita ve tahmin karnesi. Erken uyarı sistemi değildir.">
+<meta property="og:title" content="Türkiye Deprem Olasılık İzleme">
+<meta property="og:description" content="Türkiye için 1, 7 ve 30 günlük deprem olasılıkları, harita ve tahmin karnesi. Erken uyarı sistemi değildir.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6e63'/%3E%3Cpath d='M3 17h6l3-9 5 17 4-12 2 4h6' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root{--zemin:#f6f7f6;--kart:#fff;--yazi:#1b2422;--soluk:#5b6764;--cizgi:#d9dfdc;--vurgu:#0b6e63;--fay:#a3341f;--il:#c3cbc7;--arti:#a3341f;--eksi:#1d5f8a;--bas:20,92,120;--ger:122,82,20}
-@media (prefers-color-scheme:dark){:root{--zemin:#121817;--kart:#1b2322;--yazi:#e8eeec;--soluk:#a2afab;--cizgi:#33403d;--vurgu:#62c9ba;--fay:#ff8d73;--il:#414e4a;--arti:#ff8d73;--eksi:#7cc0ea;--bas:110,200,232;--ger:236,190,110}}
+:root{--zemin:#f6f7f6;--kart:#fff;--yazi:#1b2422;--soluk:#5b6764;--cizgi:#d9dfdc;--vurgu:#0b6e63;--fay:#a3341f;--il:#c3cbc7;--arti:#a3341f;--eksi:#1d5f8a;--bas:20,92,120;--ger:122,82,20;--sonr:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--zemin:#121817;--kart:#1b2322;--yazi:#e8eeec;--soluk:#a2afab;--cizgi:#33403d;--vurgu:#62c9ba;--fay:#ff8d73;--il:#414e4a;--arti:#ff8d73;--eksi:#7cc0ea;--bas:110,200,232;--ger:236,190,110;--sonr:#f0c36a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1180px;margin:auto;padding:28px 16px 48px}
@@ -40,6 +44,7 @@ th:first-child,td:first-child{text-align:left}
 th{white-space:normal;vertical-align:bottom;font-weight:600;color:var(--soluk)}
 .arti{color:var(--arti)}.eksi{color:var(--eksi)}
 li{margin-bottom:6px;max-width:72ch}
+nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 12px}nav a{color:var(--vurgu);padding:8px 0}
 .cubuk{margin:14px 0 20px}
 .cubuk .ad{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
 .cubuk .ad b{font-size:1.35rem;font-variant-numeric:tabular-nums}
@@ -53,13 +58,23 @@ li{margin-bottom:6px;max-width:72ch}
 <main>
 <h1>Türkiye Deprem Olasılık İzleme</h1>
 <p class="soluk" id="zaman"></p>
+<nav aria-label="Sayfa bölümleri"><a href="#hb">Harita</a><a href="#cubuk">Tahmin çubuğu</a><a href="#son">Son depremler</a><a href="#faylar">Fay parçaları</a><a href="site/tahmin-karnesi.html">Tahmin karnesi</a></nav>
 <div class="kutu uyari"><b>Bu bir erken uyarı sistemi değildir.</b> Sarsıntı gelmeden haber vermez ve deprem günü bildirmez; yalnızca olasılık hesaplar. Düşük olasılık güvende olunduğu anlamına gelmez. Resmî bilgi için AFAD’ı izleyin.<div id="eski" hidden style="margin-top:8px"></div></div>
 <p id="duzey" style="font-size:1.1rem"></p>
 <div class="sec" id="sec" role="group" aria-label="Tahmin süresi"></div>
 <div class="sayilar" id="sayilar" aria-live="polite"></div>
 <p class="soluk" style="margin-top:8px">Harita alanının tamamında (Türkiye, Ege adaları ve sınır bölgeleri) en az bir deprem olma olasılığı. Parantez içi: parametrelerden gelen %90 belirsizlik. “Sakin dönem”: süren artçı etkisi olmasaydı beklenen değer.</p>
 
-<h2>Tahmin çubuğu</h2>
+<h2 id="hb" style="scroll-margin-top:12px"></h2>
+<div class="sec" id="katman" role="group" aria-label="Harita katmanı"></div>
+<div class="harita"><svg id="harita" class="cizim" role="img" aria-labelledby="hb"></svg></div>
+<div class="acik"><span><i class="serit" id="serit"></i><b id="olcek" style="font-weight:400"></b></span>
+<span><svg viewBox="0 0 26 8" style="width:26px"><path d="M0 4H26" stroke="var(--fay)" stroke-width="2"/></svg>Aktif fay (kalın: hesaba giren parça)</span>
+<span><svg viewBox="0 0 14 14" style="width:14px"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--yazi)" stroke-width="1.5"/></svg>Son 365 günde M5+ deprem</span>
+<span id="sonacik" hidden><svg viewBox="0 0 14 14" style="width:14px"><circle cx="7" cy="7" r="4" fill="var(--sonr)"/></svg>Son 7 günde M3+ deprem</span></div>
+<p id="bilgi" class="soluk" aria-live="polite">Değerini görmek için bir hücreye dokunun.</p>
+
+<h2 id="cubuk">Tahmin çubuğu</h2>
 <p>%0 ile %51 arası. Seçtiğiniz yerde ve sürede orta ve büyük deprem olasılığı; manyetik etkinlik hesaba katılmadan ve katılarak.</p>
 <div class="sec"><label for="il">Yer</label><select id="il"></select></div>
 <div id="cubuklar" aria-live="polite"></div>
@@ -68,18 +83,10 @@ li{margin-bottom:6px;max-width:72ch}
 
 <section id="karneozet"></section>
 <section id="son"></section>
-<h2 id="hb"></h2>
-<div class="sec" id="katman" role="group" aria-label="Harita katmanı"></div>
-<div class="harita"><svg id="harita" class="cizim" role="img" aria-labelledby="hb"></svg></div>
-<div class="acik"><span><i class="serit" id="serit"></i><b id="olcek" style="font-weight:400"></b></span>
-<span><svg viewBox="0 0 26 8" style="width:26px"><path d="M0 4H26" stroke="var(--fay)" stroke-width="2"/></svg>Aktif fay (kalın: hesaba giren parça)</span>
-<span><svg viewBox="0 0 14 14" style="width:14px"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--yazi)" stroke-width="1.5"/></svg>Son 365 günde M5+ deprem</span></div>
-<p id="bilgi" class="soluk" aria-live="polite">Değerini görmek için bir hücreye dokunun.</p>
-
 <section id="sonbuyuk"></section>
 <section id="sonrasi"></section>
 
-<h2>Fay parçaları: uzun süredir bekleyenler</h2>
+<h2 id="faylar">Fay parçaları: uzun süredir bekleyenler</h2>
 <p>Her parçanın son büyük kırılmasına, tekrar aralığına ve komşu depremlerin bindirdiği yüke göre yeniden kırılma olasılığı.</p>
 <div class="tablo"><table id="fay"></table></div>
 <p class="soluk" style="margin-top:8px">“Komşu yükü”: son kırılmasından bu yana komşu depremlerin eklediği gerilim. “Tahminî birikim”: geçen süre × yıllık birikim + komşu yükü. Bir fayın iki kırılma arasında biriktirdiği gerilim kabaca 30 bar sayıldı; bu bir ölçüm değil, hesaptır ve 30’u geçmesi kırılacağı anlamına gelmez. Tekrar aralığı bir ortalamadır, takvim değildir; aralığı dolmuş bir parça onlarca yıl daha kırılmayabilir. Kaynaklar fay_parcalari.json dosyasında.</p>
@@ -133,6 +140,8 @@ const F=(V.faylar||[]).slice().sort((a,b)=>b.p[4]-a.p[4]);
 F.filter(f=>f.p[4]>.01).forEach(f=>ek("path",{d:yol(f.cizgi),fill:"none",stroke:"var(--fay)","stroke-width":2+f.p[4]*28,opacity:.8,"stroke-linecap":"round","pointer-events":"none"}));
 const bir=new Date(V.uretim)-365*864e5;
 V.depremler.filter(d=>new Date(d[0])>bir&&d[3]>=5).forEach(d=>ek("circle",{cx:px(d[1]),cy:py(d[2]),r:4+4*(d[3]-5)+2,fill:"none",stroke:"var(--yazi)","stroke-width":1.8,"pointer-events":"none"}));
+if(V.son){const L=V.son.liste.filter(x=>x[4]>=3&&x[1]>=e0&&x[1]<=e1&&x[2]>=b0&&x[2]<=b1);$("sonacik").hidden=!L.length;
+ L.forEach(x=>ek("circle",{cx:px(x[2]),cy:py(x[1]),r:3.5+2*(x[4]-3),fill:"var(--sonr)",stroke:"var(--kart)","stroke-width":1,"pointer-events":"none"}))}
 const SEH=["İstanbul","Ankara","İzmir","Bursa","Antalya","Adana","Konya","Gaziantep","Kayseri","Samsun","Trabzon","Erzurum","Van","Diyarbakır","Elazığ","Malatya","Sivas","Erzincan","Kahramanmaraş","Hatay","Muğla","Denizli","Eskişehir","Çanakkale","Bolu","Tokat","Bingöl","Kastamonu"];
 V.il_yeri.filter(i=>SEH.includes(i[0])).forEach(([a,e,b])=>{ek("circle",{cx:px(b),cy:py(e),r:3,fill:"var(--yazi)","pointer-events":"none"});
  ek("text",{x:px(b)+(b>42.5?-7:7),y:py(e)-5,"text-anchor":b>42.5?"end":"start","font-size":19,fill:"var(--yazi)",stroke:"var(--kart)","stroke-width":4,"paint-order":"stroke","pointer-events":"none"}).textContent=a});
