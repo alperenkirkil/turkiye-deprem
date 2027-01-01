@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8.1)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.2)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
