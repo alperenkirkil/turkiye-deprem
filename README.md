@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8.4)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.5)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -84,7 +84,7 @@ MTA Diri Fay Haritası (2026) kullanılmaz: yazılı izin olmadan çoğaltılmas
 7. **M7+ sonrası:** İlk 7 günün artçı üretkenliği 2 kat alınır. Çarpan 2020 öncesi dünya depremlerinden öğrenildi, 2020 sonrası dünya depremlerinde sınandı.
 8. **Listede olmayan faylar:** EFSM20'de en büyük depremi M6,7+ olan 103 fay. Hız = 0,5 x moment hızı / en büyük depremin momenti; 0,5 bir varsayımdır.
 9. **Sıra etkisi:** Parça i kırılırsa komşu j'nin 5 yıllık olasılığının nasıl değiştiği, Coulomb gerilimiyle.
-10. **Ek etken düğmeleri (asıl hesaba girmez):** manyetik etkinlik ve magma göstergesi (`magma.py`). Magma akışını günlük ölçen ağ olmadığı için gösterge, 14 genç volkanın 40 km çevresinde son 30 gündeki M3+ deprem artışıdır.
+10. **Ek etkenler (sayfada açık gelir, düğmeyle kapatılır; karne ve kayıtlar etkensiz tutulur):** manyetik etkinlik ve magma göstergesi (`magma.py`). Magma akışını günlük ölçen ağ olmadığı için gösterge, 14 genç volkanın 40 km çevresinde son 30 gündeki M3+ deprem artışıdır.
    Magma göstergesinin 2020–2026 katkısı +0,05 (%95 aralık -0,01–0,16); 2025 Santorini dönemi çıkarılınca +0,01. İkisi de kanıtlanmış değil; manyetik katsayı sıfırdan ayırt edilemiyor.
 
 Bütün formüller: `site/yontem.html`.
@@ -167,3 +167,9 @@ Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC
 - Geriye dönük sınama: 2003–2017 başlangıçlı, birbirine binen 15 adet 10 yıllık denemede ortalama %75 verildi, hepsinde oldu. 20 yıl için sınama yapılamıyor.
 - `tarihi_sinama.json`: USGS kataloğunda 1904–2026 arasında bölgede 29 adet M6,95+ sığ deprem var. Ayrı 10 yıllık 12 dönemin 11'inde, 20 yıllık 6 dönemin 6'sında M7+ oldu; en uzun ara 14,4 yıl.
 - Model 1990 sonrasına göre ayarlı olduğu için uzun sürelerde M7+ olasılığını düşük veriyor olabilir. Kanıtı az olduğundan yapay bir düzeltme eklenmedi.
+
+## 50 ve 100 yıllık süreler (sürüm 8.5)
+
+- Beklenen sayı (harita alanı, 100 yıl): M6+ 105, M7+ 14. 1904–2026 kataloğunun hızıyla 107 ve 24. M6+ uyuyor; M7+ düşük, çünkü her fay parçası en çok bir kez kırılıyor ve model 1990 sonrasına göre ayarlı.
+- Bu süreler geriye dönük sınanamaz. 100 yılda her parçanın bir kezden çok kırılma olasılığı hesaba katılmaz.
+- Magma ve manyetik etkenleri sayfada açık gelir. Katkıları kanıtlanmış değildir; etkensiz sonuç yanında yazar.

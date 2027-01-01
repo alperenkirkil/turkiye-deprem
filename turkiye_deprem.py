@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 8.4
+Türkiye Deprem Olasılık İzleme - sürüm 8.5
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
@@ -82,8 +82,8 @@ GAMMA = math.log(10)       # tetikleme alanı 10^M ile büyür (varsayım)
 HUCRE = 0.25               # tahmin hücresi, derece
 INCE = 0.05                # arka plan yoğunluğunun hesaplandığı ince ızgara, derece
 ESIKLER = (4.5, 5.0, 6.0, 7.0)
-UFUKLAR = (1, 7, 30, 183, 365, 1826, 3652, 7305)      # gün: 1 gün ... 1, 5, 10, 20 yıl
-KOPYA = {183: 80_000, 365: 50_000, 1826: 16_000, 3652: 8_000, 7305: 4_000}      # uzun sürelerde daha az canlandırma yeter
+UFUKLAR = (1, 7, 30, 183, 365, 1826, 3652, 7305, 18262, 36524)      # gün: 1 gün ... 1, 5, 10, 20, 50, 100 yıl
+KOPYA = {183: 80_000, 365: 50_000, 1826: 16_000, 3652: 8_000, 7305: 4_000, 18262: 1_600, 36524: 800}      # uzun sürelerde daha az canlandırma yeter
 BUYUK_M, BUYUK_GUN, BUYUK_KAT = 6.95, 7.0, 2.0        # M7+ sonrası ilk 7 günün artçı çarpanı; dunya.py m7_carpani ile öğrenildi
 GERILIM_DUSUMU = 30.0      # bar; bir kırılmaya kadar biriken gerilim (Toda ve ark. 2023), varsayım
 AFAD_GUN = 3               # USGS'te henüz olmayan M4,5+ AFAD kayıtları bu süre boyunca geçici olarak kullanılır
@@ -1148,18 +1148,18 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         artci, artci0 = (np.bincount(hucre_no(u[~k], v[~k]), minlength=NX * NY).reshape(NY, NX) for u, v, k in ((x, y, ab), (x0, y0, ab0)))
         orn = {e: [] for e in ESIKLER}
         for c_no, (v, bb) in enumerate(uygun):
-            k = int(np.clip(4e6 / olay, 1000 if gunler < 3000 else 500, max(n // 10, 4000)))
+            k = int(np.clip(4e6 / olay, 1000 if gunler < 3000 else max(80, int(4e6 / gunler)) if gunler > 8000 else 500, max(n // 10, 4000)))
             fo = (bir.faylar([f["ornek"][hi, c_no] for f in durum]) if bir else []) + ek_kirilma(parcalar, gunler)
             ss, _, _, mm, *_ = benzet(model, d, t0, gunler, k, rng, v, bb, fo)
             for e in ESIKLER:
                 orn[e].append(en_az_bir(ss[mm >= e - DM / 2], k))
         if gunler == 1:
             beklenen_gun = len(m) / n
-        bolge = {}
+        bolge, sayi_ = {}, {e: float(hucre_hizi(e, model, artci, n, fay, gunler).sum()) for e in ESIKLER}
         for e in ESIKLER:
             alt, ust = np.quantile(orn[e], [0.05, 0.95])
             bolge[str(e)] = {"olasilik": en_az_bir(s[m >= e - DM / 2], n), "alt": float(alt), "ust": float(ust),
-                             "sakin": en_az_bir(s0[m0 >= e - DM / 2], n)}
+                             "sakin": en_az_bir(s0[m0 >= e - DM / 2], n), "sayi": sayi_[e]}
         alan, yerler = {}, {}
 
         def yakin_fay(e, hi=hi, gunler=gunler):

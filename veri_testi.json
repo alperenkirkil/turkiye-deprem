@@ -6,5 +6,5 @@
 {"ad": "Birlikte kırılma", "fark": [-0.029, -0.049, 0.005], "sonuc": "haftalıkta katkı gösterilemedi; büyük deprem senaryoları için modelde"},
 {"ad": "InSAR gerinim haritası (Kuzey Anadolu Fayı)", "fark": [-0.002, -0.017, 0.008], "sonuc": "katkı gösterilemedi, kullanılmıyor"},
 {"ad": "EFSM20 fay hareketliliği, yoğunluk haritası olarak", "fark": [-0.021, -0.039, 0.01], "sonuc": "katkı gösterilemedi, kullanılmıyor"},
-{"ad": "Magma göstergesi (volkan çevresindeki deprem artışı)", "fark": [0.055, -0.009, 0.164], "sonuc": "kanıtlanamadı (Santorini 2025 çıkarılınca 0,011); düğmeyle açılır"}
+{"ad": "Magma göstergesi (volkan çevresindeki deprem artışı)", "fark": [0.055, -0.009, 0.164], "sonuc": "kanıtlanamadı (Santorini 2025 çıkarılınca 0,011); açık gelir, düğmeyle kapatılır"}
 ]
