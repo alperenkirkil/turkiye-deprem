@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 4
+Türkiye Deprem Olasılık İzleme - sürüm 8.1
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
@@ -187,7 +187,10 @@ def emsc_guncelle():
     """EMSC'den son 60 günün M3+ depremleri: tetikleyici küçük depremler ve magma göstergesi için."""
     simdi = pd.Timestamp.now(tz="UTC")
     bas = simdi - timedelta(days=60)
+    for yol in (KUCUK, magma.DEPREM):       # kaynak uzun süre kapalı kaldıysa boşluk da doldurulur
+        bas = min(bas, EPOK + pd.Timedelta(days=float(pd.read_csv(yol).t.max()) - 1))
     q = canli.emsc_indir(bas, simdi, 3.0)
+    q = q[q.depth_km <= EN_DERIN]           # derin depremler (dalan levha) ne artçı tetikleyicisi ne de magma göstergesi
     if q.empty:
         raise ValueError("boş yanıt")
     q = pd.DataFrame(dict(t=((q.time - EPOK).dt.total_seconds() / 86400).round(3), enlem=q.latitude.round(3), boylam=q.longitude.round(3), m=q.magnitude))
@@ -204,7 +207,7 @@ def dunya_guncelle():
     yol = KLASOR / "dunya_m6.csv"
     eski = pd.read_csv(yol)
     simdi = datetime.now(timezone.utc)
-    bas = simdi - timedelta(days=60)
+    bas = min(simdi - timedelta(days=60), pd.to_datetime(eski.time, utc=True, format="ISO8601").max().to_pydatetime())
     q = urllib.parse.urlencode(dict(format="csv", starttime=bas.strftime("%Y-%m-%dT%H:%M:%S"), minmagnitude=6, orderby="time-asc"))
     with urllib.request.urlopen(urllib.request.Request(f"{USGS}?{q}", headers={"User-Agent": "turkiye-deprem"}), timeout=60) as y:
         g = pd.read_csv(io.BytesIO(y.read()))
@@ -420,8 +423,9 @@ class ArkaPlan:
 
 
 class Model:
-    def __init__(self, teta, b, b_std, ap, kov=None, bilgi=None, kappa=0.0, katalog=None):
-        self.kappa, self.katalog = kappa, katalog
+    def __init__(self, teta, b, b_std, ap, kov=None, bilgi=None, kappa=0.0, rho=0.0, kucuk_m=()):
+        # kappa: küçük depremin tetikleme çarpanı; rho: M4,5+ deprem başına küçük deprem; kucuk_m: gözlenen küçük büyüklükler
+        self.kappa, self.rho, self.kucuk_m = kappa, rho, np.asarray(kucuk_m, float)
         self.teta, self.b, self.b_std, self.ap, self.kov, self.bilgi = teta, b, b_std, ap, kov, bilgi or {}
 
 
@@ -447,6 +451,12 @@ def kucuk_ebeveyn(d, son):
         _kucuk_onbellek[an] = q[["t", "x", "y", "m"]].reset_index(drop=True)
     q = _kucuk_onbellek[an]
     return q[q.t < son]
+
+
+def kucuk_orani(d, kq, son, yil=10):
+    """Son 10 yılda, M4,5+ deprem başına kaydedilen M3,5-4,4 deprem sayısı."""
+    bas = max(son - yil * 365.25, gun("2004-01-01"))
+    return float((kq.t >= bas).sum() / max(((d.t >= bas) & (d.t < son)).sum(), 1))
 
 
 def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
@@ -477,6 +487,8 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
         ki_k.append(b_ + j)
     ki_h, ki_k = (np.concatenate(q) if q else np.empty(0, int) for q in (ki_h, ki_k))
     kdt, kr2 = t[ki_h] - kt[ki_k], (x[ki_h] - kx[ki_k]) ** 2 + (y[ki_h] - ky[ki_k]) ** 2
+    kR2 = sinir_uzakligi(kx, ky, 24) ** 2
+    rho = kucuk_orani(d, kq, son) if kucuklu else 0.0
 
     def kucuk_tetik(teta, kap):
         """Küçük depremlerin katkısı; kap, büyüklük bağıntısının M4,5 altına uzatılmasına göre çarpandır."""
@@ -485,7 +497,8 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
         _, K, c, p, D, q, a = coz(teta)
         g = kap * K * np.exp(a * (km_ - MC))
         lam = np.bincount(ki_h, g[ki_k] * (p - 1) / c * (1 + kdt / c) ** -p * (q - 1) / (np.pi * D) * (1 + kr2 / D) ** -q, n)
-        return lam, (g * (omori_cdf(son - kt, c, p) - omori_cdf(np.maximum(bas - kt, 0), c, p))).sum()
+        icerde = (1 - (1 + kR2 / D) ** (1 - q)).mean(1)
+        return lam, (g * icerde * (omori_cdf(son - kt, c, p) - omori_cdf(np.maximum(bas - kt, 0), c, p))).sum()
 
     def tetikleme(teta):
         _, K, c, p, D, q, a = coz(teta)
@@ -503,7 +516,8 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
         zaman = omori_cdf(son - t, c, p) - omori_cdf(bas - t, c, p)
         beklenen = mu * (son - bas) + (K * np.exp(a * dm) * zaman * icerde).sum() + k_bek
         ceza = 0.5 * (((teta - ONSEL_ORT) / ONSEL_STD) ** 2).sum() + 0.5 * lk ** 2
-        ceza += 1e3 * max(0.0, dallanma(teta, b) - 0.95) ** 2
+        kd = math.exp(lk) * K * np.exp(a * (km_ - MC)).mean() * rho if len(kt) else 0.0
+        ceza += 1e3 * max(0.0, dallanma(teta, b) + kd - 0.95) ** 2
         return -np.log(lam[hedef_no]).sum() + beklenen + ceza
 
     w, teta = np.ones(n), np.r_[ONSEL_ORT if ilk_teta is None else ilk_teta[:7], 0.0]
@@ -532,8 +546,9 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
     mu, K, c, p, D, q, a = coz(teta)
     bilgi = dict(deprem=n, mu_yil=mu * 365.25, K=K, c_gun=c, p=p, D_km2=D, q=q, alfa=a, b=b,
                  b_std=b_std, dallanma=dallanma(teta, b), arka_plan_orani=float(w.mean()), gnss_payi=float(ap.pay[0]) if len(ap.pay) else 0.0, paylar=dict(zip(ap.katmanlar, ap.pay.tolist())),
-                 yakinsadi=bool(s.success), kucuk_kat=kappa, kucuk_sayi=len(kt), kucuk_pay=float(1 - w.mean()) if len(kt) else 0.0)
-    return Model(teta, b, b_std, ap, kov, bilgi, kappa, d)
+                 yakinsadi=bool(s.success), kucuk_kat=kappa, kucuk_sayi=len(kt), kucuk_orani=rho,
+                 kucuk_dallanma=float(kappa * K * np.exp(a * (km_ - MC)).mean() * rho) if len(kt) else 0.0)
+    return Model(teta, b, b_std, ap, kov, bilgi, kappa, rho, km_)
 
 
 def gunluk_beklenen(model, d, g0, g1):
@@ -543,7 +558,14 @@ def gunluk_beklenen(model, d, g0, g1):
     dd = D * np.exp(GAMMA * (m - MC))
     ic = (1 - (1 + sinir_uzakligi(x, y) ** 2 / dd[:, None]) ** (1 - q)).mean(1)
     G = np.arange(g0, g1 + 1)
-    return mu + np.diff(((K * np.exp(a * (m - MC)) * ic)[:, None] * omori_cdf(G[None] - t[:, None], c, p)).sum(0))
+    top = ((K * np.exp(a * (m - MC)) * ic)[:, None] * omori_cdf(G[None] - t[:, None], c, p)).sum(0)
+    kq = kucuk_ebeveyn(d, g1) if model.kappa > 0 else None
+    if kq is not None:                      # M3,5-4,4 depremlerin tetiklemesi
+        kt, kg = kq.t.to_numpy(), model.kappa * K * np.exp(a * (kq.m.to_numpy() - MC))
+        kg = kg * (1 - (1 + sinir_uzakligi(kq.x.to_numpy(), kq.y.to_numpy(), 24) ** 2 / D) ** (1 - q)).mean(1)
+        for j in range(0, len(kt), 500):
+            top += (kg[j:j + 500, None] * omori_cdf(G[None] - kt[j:j + 500, None], c, p)).sum(0)
+    return mu + np.diff(top)
 
 
 def manyetik_etki(model, d, t0):
@@ -555,7 +577,10 @@ def manyetik_etki(model, d, t0):
     if not np.isfinite(z[-1]):
         raise ValueError("son günlerin manyetik verisi eksik")
     say = np.bincount((d.t.to_numpy()[d.t >= g0] - g0).astype(int), minlength=g1 - g0)
-    b, se = faktorler.beta_bul(z[:-1], gunluk_beklenen(model, d, g0, g1), say)
+    lam = gunluk_beklenen(model, d, g0, g1)
+    if abs(lam.sum() / say.sum() - 1) > 0.05:      # model geçmişteki sayıyı tutturmuyorsa katsayı yapay çıkar
+        raise ValueError(f"beklenen {lam.sum():.0f}, gözlenen {say.sum()}: etken katsayısı öğrenilemez")
+    b, se = faktorler.beta_bul(z[:-1], lam, say)
     son = z[np.isfinite(z)][-1]
     test = json.loads((KLASOR / "faktor_testi.json").read_text(encoding="utf-8"))
     return dict(beta=b, se=se, z=float(son), carpan=math.exp(b * son), alt=math.exp(b * son - 1.645 * abs(se * son)),
@@ -810,8 +835,37 @@ def fay_hucre(faylar):
     return top.reshape(NY, NX)
 
 
+OLAY_SINIRI = 1.5e7        # bir seferde canlandırılan olay sayısı; büyük bir depremden sonra bellek taşmasın
+
+
+def olay_tahmini(model, d, t0, sure, teta=None):
+    """Kopya başına kabaca kaç olay (küçükler dahil) ve kaç M4,5+ deprem canlandırılacağı."""
+    mu, K, c, p, D, q, a = coz(model.teta if teta is None else teta)
+    g = d[d.t < t0]
+    t, m = g.t.to_numpy() - t0, g.m.to_numpy()
+    pay = omori_cdf(sure - t, c, p) - omori_cdf(-t, c, p)
+    ilk = mu * sure + (K * np.exp(a * (m - MC)) * pay * np.where((m >= BUYUK_M) & (t > -BUYUK_GUN), BUYUK_KAT, 1)).sum()
+    rho = model.rho if model.kappa > 0 else 0.0
+    dal = min(0.9, (dallanma(model.teta if teta is None else teta, model.b) + model.bilgi.get("kucuk_dallanma", 0)) * omori_cdf(sure, c, p))
+    return ilk * (1 + rho) / (1 - dal), ilk / (1 - dal)
+
+
 def benzet(model, d, t0, sure, n, rng, teta=None, b=None, faylar=()):
-    """t0'dan başlayan 'sure' günü n kez canlandırır. Dönen: kopya no, x, y, m, doğrudan arka plan mı, zaman."""
+    """
+    t0'dan başlayan 'sure' günü n kez canlandırır; çok olay beklenirse işi parçalara böler.
+    Dönen: kopya no, x, y, m, doğrudan arka plan mı, zaman.
+    """
+    adet = max(1, min(n, math.ceil(n * olay_tahmini(model, d, t0, sure, teta)[0] / OLAY_SINIRI)))
+    if adet == 1:
+        return _benzet(model, d, t0, sure, n, rng, teta, b, faylar)
+    sinir, parca = np.linspace(0, n, adet + 1).astype(int), []
+    for u, v in zip(sinir[:-1], sinir[1:]):
+        r = _benzet(model, d, t0, sure, int(v - u), rng, teta, b, faylar)
+        parca.append((r[0] + u, *r[1:]))
+    return tuple(np.concatenate(z) for z in zip(*parca))
+
+
+def _benzet(model, d, t0, sure, n, rng, teta=None, b=None, faylar=()):
     teta = model.teta if teta is None else teta
     b = model.b if b is None else b
     mu, K, c, p, D, q, a = coz(teta)
@@ -829,70 +883,78 @@ def benzet(model, d, t0, sure, n, rng, teta=None, b=None, faylar=()):
     def omori_ters(u):
         return c * ((1 - u) ** (1 / (1 - p)) - 1)
 
-    # 1) arka plan depremleri
-    k = rng.poisson(mu * sure * n)
-    hc = rng.choice(model.ap.ince.size, k, p=model.ap.ince.ravel())
-    gy, gx = np.divmod(hc, NX * ORAN)
-    bx = X0 + (gx + rng.random(k)) * INCE * KX
-    by = Y0 + (gy + rng.random(k)) * INCE * KY
-    ks, kt, kx, ky, km = rng.integers(0, n, k), rng.random(k) * sure, bx, by, buyukluk(k, MMAX_ARKA if len(faylar) else MMAX)
-    parcalar = [(ks, kt, kx, ky, km, np.ones(k, bool))]
+    kappa, rho = (model.kappa, model.rho) if model.kappa > 0 and len(model.kucuk_m) else (0.0, 0.0)
+
+    def verim(m):
+        """Deprem başına beklenen M4,5+ artçı; küçük depremlerde kappa çarpanıyla."""
+        v = K * np.exp(a * (m - MC))
+        return np.where(m < MC - DM / 2, kappa * v, v)
+
+    def dogur(pt, pm, kopya):
+        """Ebeveynlerin (zaman pt, t0'a göre) pencere içindeki M4,5+ ve küçük artçıları: (ebeveyn no, zaman, küçük mü)."""
+        alt, ust = omori_cdf(-pt, c, p), omori_cdf(sure - pt, c, p)
+        lam = verim(pm) * np.maximum(ust - alt, 0) * kopya
+        nos, zam, kuc = [], [], []
+        for oran, kucuk in ((1.0, False), (rho, True)):
+            if oran <= 0:
+                continue
+            i = np.repeat(np.arange(len(pt)), rng.poisson(lam * oran))
+            nos.append(i)
+            zam.append(pt[i] + omori_ters(alt[i] + rng.random(len(i)) * (ust[i] - alt[i])))
+            kuc.append(np.full(len(i), kucuk))
+            e = np.nonzero((pm >= BUYUK_M) & (pt > -BUYUK_GUN))[0] if BUYUK_KAT > 1 else ()
+            if len(e):                       # M7+ depremlerin ilk BUYUK_GUN gününde ek artçılar
+                a_, u_ = omori_cdf(-pt[e], c, p), omori_cdf(np.minimum(sure - pt[e], BUYUK_GUN), c, p)
+                k_ = np.repeat(np.arange(len(e)), rng.poisson(verim(pm[e]) * np.maximum(u_ - a_, 0) * (BUYUK_KAT - 1) * kopya * oran))
+                nos.append(e[k_])
+                zam.append(pt[e[k_]] + omori_ters(a_[k_] + rng.random(len(k_)) * (u_[k_] - a_[k_])))
+                kuc.append(np.full(len(k_), kucuk))
+        return np.concatenate(nos), np.concatenate(zam), np.concatenate(kuc)
+
+    def boyut(kucuk):
+        m = np.empty(len(kucuk))
+        m[~kucuk] = buyukluk(int((~kucuk).sum()))
+        m[kucuk] = rng.choice(model.kucuk_m, int(kucuk.sum())) if kucuk.any() else 0
+        return m
+
+    # 1) arka plan depremleri (küçükler yalnızca tetikleyici olarak)
+    nesil, sonuc = [], []
+    for oran, kucuk in ((1.0, False), (rho, True)):
+        k = rng.poisson(mu * sure * n * oran)
+        hc = rng.choice(model.ap.ince.size, k, p=model.ap.ince.ravel())
+        gy, gx = np.divmod(hc, NX * ORAN)
+        nesil.append((rng.integers(0, n, k), rng.random(k) * sure, X0 + (gx + rng.random(k)) * INCE * KX, Y0 + (gy + rng.random(k)) * INCE * KY,
+                      boyut(np.ones(k, bool)) if kucuk else buyukluk(k, MMAX_ARKA if len(faylar) else MMAX)))
+        if not kucuk:
+            sonuc.append((*nesil[-1], np.ones(k, bool)))
     # 1b) fay parçalarının kırılması: (olasılık, büyüklük, çizgi)
     for olas, fm, cizgi, *_ in faylar:
         j = rng.binomial(n, olas)
         fx, fy = cizgi_noktalari(cizgi, rng.random(j))
-        ek = (rng.choice(n, j, replace=False), rng.random(j) * sure, fx, fy, np.minimum(rng.normal(fm, 0.1, j), MMAX + 0.05))
-        parcalar.append((*ek, np.ones(j, bool)))
-        ks, kt, kx, ky, km = (np.concatenate(z) for z in zip((ks, kt, kx, ky, km), ek))
-    # 2) geçmiş depremlerin bu penceredeki artçıları
+        nesil.append((rng.choice(n, j, replace=False), rng.random(j) * sure, fx, fy, np.minimum(rng.normal(fm, 0.1, j), MMAX + 0.05)))
+        sonuc.append((*nesil[-1], np.ones(j, bool)))
+    # 2) geçmiş depremlerin bu penceredeki artçıları (d boşsa sakin dönem: geçmiş katılmaz)
     g = d[d.t < t0]
-    gt, gm = g.t.to_numpy(), g.m.to_numpy()
-    alt, ust = omori_cdf(t0 - gt, c, p), omori_cdf(t0 + sure - gt, c, p)
-    say = rng.poisson(K * np.exp(a * (gm - MC)) * (ust - alt) * n)
-    i = np.repeat(np.arange(len(gt)), say)
-    at = gt[i] + omori_ters(alt[i] + rng.random(len(i)) * (ust[i] - alt[i])) - t0
-    ax, ay = konum(g.x.to_numpy()[i], g.y.to_numpy()[i], gm[i])
-    as_, am = rng.integers(0, n, len(i)), buyukluk(len(i))
-    parcalar.append((as_, at, ax, ay, am, np.zeros(len(i), bool)))
-
-    # 2b) M3,5-4,4 depremlerin bu penceredeki artçıları (sakin dönem hesabında katalog boştur, bunlar da katılmaz)
-    if model.kappa > 0 and len(d):
-        kq = kucuk_ebeveyn(d, t0)
-        if kq is not None and len(kq):
-            qt, qm = kq.t.to_numpy(), kq.m.to_numpy()
-            a1, u1 = omori_cdf(t0 - qt, c, p), omori_cdf(t0 + sure - qt, c, p)
-            i = np.repeat(np.arange(len(qt)), rng.poisson(model.kappa * K * np.exp(a * (qm - MC)) * (u1 - a1) * n))
-            at = qt[i] + omori_ters(a1[i] + rng.random(len(i)) * (u1[i] - a1[i])) - t0
-            ax, ay = konum(kq.x.to_numpy()[i], kq.y.to_numpy()[i], np.full(len(i), MC))
-            parcalar.append((rng.integers(0, n, len(i)), at, ax, ay, buyukluk(len(i)), np.zeros(len(i), bool)))
-
-    def ek_artci(pt, pm, kopya):
-        """M7+ depremlerin ilk BUYUK_GUN gününde, çarpanın gerektirdiği ek artçılar: (ebeveyn no, zaman)."""
-        e = np.nonzero((pm >= BUYUK_M) & (pt > -BUYUK_GUN))[0]
-        if BUYUK_KAT <= 1 or not len(e):
-            return np.empty(0, int), np.empty(0)
-        a_, u_ = omori_cdf(-pt[e], c, p), omori_cdf(np.minimum(sure - pt[e], BUYUK_GUN), c, p)
-        k_ = np.repeat(np.arange(len(e)), rng.poisson(K * np.exp(a * (pm[e] - MC)) * np.maximum(u_ - a_, 0) * (BUYUK_KAT - 1) * kopya))
-        return e[k_], pt[e[k_]] + omori_ters(a_[k_] + rng.random(len(k_)) * (u_[k_] - a_[k_]))
-
-    i, at = ek_artci(gt - t0, gm, n)
-    if len(i):
-        ax, ay = konum(g.x.to_numpy()[i], g.y.to_numpy()[i], gm[i])
-        parcalar.append((rng.integers(0, n, len(i)), at, ax, ay, buyukluk(len(i)), np.zeros(len(i), bool)))
-    S, T, X, Y, M = (np.concatenate(z) for z in zip(*(q[:5] for q in parcalar)))
+    gt, gx, gy, gm = (g[k].to_numpy() for k in "txym")
+    kq = kucuk_ebeveyn(d, t0) if kappa > 0 and len(d) else None
+    if kq is not None and len(kq):
+        gt, gx, gy, gm = (np.r_[u, kq[k].to_numpy()] for u, k in zip((gt, gx, gy, gm), "txym"))
+    if len(gt):
+        i, at, kucuk = dogur(gt - t0, gm, n)
+        ax, ay = konum(gx[i], gy[i], np.maximum(gm[i], MC))
+        nesil.append((rng.integers(0, n, len(i)), at, ax, ay, boyut(kucuk)))
+        sonuc.append((*(q[~kucuk] for q in nesil[-1]), np.zeros(int((~kucuk).sum()), bool)))
+    S, T, X, Y, M = (np.concatenate(z) for z in zip(*nesil))
+    del nesil
     # 3) artçıların artçıları
-    for _ in range(60):
-        say = rng.poisson(K * np.exp(a * (M - MC)) * omori_cdf(sure - T, c, p))
-        i = np.repeat(np.arange(len(T)), say)
-        nt = T[i] + omori_ters(rng.random(len(i)) * omori_cdf(sure - T[i], c, p))
-        i2, t2 = ek_artci(T, M, 1)
-        i, nt = np.r_[i, i2], np.r_[nt, t2]
-        if not len(i) or len(i) > 3e7:
+    for _ in range(200):
+        i, nt, kucuk = dogur(T, M, 1)
+        if not len(i) or len(i) > 2e8:
             break
-        nx, ny = konum(X[i], Y[i], M[i])
-        S, T, X, Y, M = S[i], nt, nx, ny, buyukluk(len(i))
-        parcalar.append((S, T, X, Y, M, np.zeros(len(S), bool)))
-    s, t, x, y, m, ab = (np.concatenate(z) for z in zip(*parcalar))
+        nx, ny = konum(X[i], Y[i], np.maximum(M[i], MC))
+        S, T, X, Y, M = S[i], nt, nx, ny, boyut(kucuk)
+        sonuc.append((*(q[~kucuk] for q in (S, T, X, Y, M)), np.zeros(int((~kucuk).sum()), bool)))
+    s, t, x, y, m, ab = (np.concatenate(z) for z in zip(*sonuc))
     ic = (x >= X0) & (x < X1) & (y >= Y0) & (y < Y1)
     return s[ic], x[ic], y[ic], m[ic], ab[ic], t[ic]
 
@@ -1028,7 +1090,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
              "son_deprem": d[d.t < t0].zaman.max().isoformat(), "model": model.bilgi, "ufuklar": {}}
     tetalar = rng.multivariate_normal(model.teta, model.kov, cekim * 5)
     bler = rng.normal(model.b, model.b_std, cekim * 5)
-    uygun = [(v, bb) for v, bb in zip(tetalar, bler) if bb > 0.5 and dallanma(v, bb) < 1][:cekim]
+    uygun = [(v, bb) for v, bb in zip(tetalar, bler) if bb > 0.5 and dallanma(v, bb) + model.bilgi["kucuk_dallanma"] < 1][:cekim]
     parcalar = fay_oku()
     harita = json.loads(HARITA.read_text()) if HARITA.exists() else {}
     yeni = yeni_kiriklar(d, parcalar, t0, harita=harita)
@@ -1066,7 +1128,8 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
                              sorted(fay5, key=lambda z: -z[0]) if len(a) > 1 and p >= 1e-4],
                              m75=sum(p for p, M, *_ in fay5 if M >= 7.5), m75_ayri=sum(f["p"][UFUKLAR.index(1826)] for f in durum if f["M"] >= 7.5))
     for hi, gunler in enumerate(UFUKLAR):
-        n = min(n_, KOPYA.get(gunler, n_))
+        olay = olay_tahmini(model, d, t0, gunler)[0]          # büyük bir depremden sonra artçı çoktur; süre ve bellek taşmasın
+        n = min(n_, KOPYA.get(gunler, n_), max(10_000, int(4e7 / olay)))
         fay = (bir.faylar([f["p"][hi] for f in durum]) if bir else []) + ek_kirilma(parcalar, gunler)
         s, x, y, m, ab, _ = benzet(model, d, t0, gunler, n, rng, faylar=fay)
         # Uzun dönem ortalaması: aynı modelde geçmiş artçılar olmadan, aynı uzunlukta pencere
@@ -1074,7 +1137,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         artci, artci0 = (np.bincount(hucre_no(u[~k], v[~k]), minlength=NX * NY).reshape(NY, NX) for u, v, k in ((x, y, ab), (x0, y0, ab0)))
         orn = {e: [] for e in ESIKLER}
         for c_no, (v, bb) in enumerate(uygun):
-            k = max(n // 10, 4000)
+            k = int(np.clip(4e6 / olay, 1000, max(n // 10, 4000)))
             fo = (bir.faylar([f["ornek"][hi, c_no] for f in durum]) if bir else []) + ek_kirilma(parcalar, gunler)
             ss, _, _, mm, *_ = benzet(model, d, t0, gunler, k, rng, v, bb, fo)
             for e in ESIKLER:
@@ -1192,7 +1255,7 @@ def panel_yaz(sonuc, d):
     (SITE / "durum.json").write_text(json.dumps(dict(uretim=sonuc["uretim"])), encoding="utf-8")
     # Formüller sayfası: bugünkü parametre değerleriyle
     b_, my_, mg_, si_ = sonuc["model"], sonuc["manyetik"] or {}, sonuc["magma"] or {}, veri["sinama"] or {}
-    f_ = dict({q: b_.get(q) for q in ("b", "b_std", "mu_yil", "K", "alfa", "c_gun", "p", "D_km2", "q", "kucuk_kat")}, uretim=sonuc["uretim"],
+    f_ = dict({q: b_.get(q) for q in ("b", "b_std", "mu_yil", "K", "alfa", "c_gun", "p", "D_km2", "q", "kucuk_kat", "kucuk_orani")}, uretim=sonuc["uretim"],
               pay_kucuk=100 * b_["paylar"].get("kucuk", 0), pay_gnss=100 * b_["paylar"].get("gnss", 0), q_bir=sonuc["birlikte"]["q"],
               mn_beta=my_.get("beta"), mn_se=my_.get("se"), mn_kat=my_.get("carpan"), mg_beta=mg_.get("beta"), mg_se=mg_.get("se"),
               kazanc=si_.get("kazanc_guncel"), brier=si_.get("brier"), brier0=si_.get("brier_sabit_oran"))
@@ -1416,7 +1479,7 @@ def bir_kez_bildir(sonuc, adres):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("komut", choices=["guncelle", "tahmin", "sina", "surekli", "senaryo"])
+    a.add_argument("komut", choices=["guncelle", "tahmin", "sina", "faktor", "surekli", "senaryo"])
     a.add_argument("--dakika", type=float, default=15, help="surekli kipinde bekleme süresi (en az 5)")
     a.add_argument("--bildirim", help="bildirim adresi, ör. https://ntfy.sh/kendi-gizli-konunuz")
     a.add_argument("--enlem", type=float)
@@ -1432,6 +1495,9 @@ def main():
         guncelle()
     if k.komut == "tahmin":
         bir_kez_bildir(tahmin(), k.bildirim)
+    elif k.komut == "faktor":
+        for e in faktorler.sina():
+            print(e)
     elif k.komut == "sina":
         _, o = sina()
         print(uzun_sina())

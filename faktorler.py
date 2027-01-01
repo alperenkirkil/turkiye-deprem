@@ -122,3 +122,42 @@ def kazanc(b, z, lam, say, blok_gun=28, nb=4000):
     i = np.random.default_rng(4).integers(0, len(G), (nb, len(G)))
     q = G[i].sum(1) / np.maximum(N[i].sum(1), 1)
     return float(g.sum() / say.sum()), float(np.quantile(q, 0.025)), float(np.quantile(q, 0.975))
+
+
+def sina():
+    """
+    Yedi dış etkenin sınaması: katsayı 1991-2019 günlerinden öğrenilir, 2020'den sonra sınanır (python turkiye_deprem.py faktor).
+    Beklenen günlük sayı, 2020 öncesiyle eğitilmiş güncel modelden gelir. Gün uzunluğu: gun_uzunlugu.csv (IERS EOP C04).
+    """
+    import turkiye_deprem as td
+    d = td.katalog_oku()
+    g0, gt, g1 = int(td.gun(td.OGRENME)), int(td.gun("2020-01-01")), int(td.gun(td.veri_sonu()))
+    d = d[d.t < g1]
+    model = td.egit(d, gt, belirsizlik=False, gerinim=td.arka_katmanlar(gt, 2023.1))
+    gunler, lam = np.arange(g0, g1), td.gunluk_beklenen(model, d, g0, g1)
+    say = np.bincount((d.t.to_numpy()[d.t >= g0] - g0).astype(int), minlength=len(gunler))
+    ogr = gunler < gt
+    st = lambda z: (z - np.nanmean(z[ogr])) / np.nanstd(z[ogr])
+    u = pd.read_csv(KLASOR / "gun_uzunlugu.csv")
+    s = pd.Series(gunluk(u.gun, u.ms, np.arange(-800, g1)))
+    yil = s.rolling(365, min_periods=300).mean().shift(1)
+    dlod = (yil - yil.shift(365)).to_numpy()[800:][g0:g1]
+    lod30 = (s.rolling(30).mean() - s.rolling(365).mean()).shift(1).to_numpy()[800:][g0:g1]
+    k = pd.read_csv(MANYETIK)
+    ap = pd.Series(gunluk((pd.to_datetime(k.tarih, utc=True) - EPOK).dt.days, k.ap, np.arange(-60, g1)))
+    Z = {"Manyetik etkinlik (son 7 gün)": manyetik_z(gunler),
+         "Manyetik fırtına (son 30 günün en yükseği)": st(np.log1p(ap.rolling(30).max().shift(1).to_numpy()[60:][g0:g1])),
+         "Gelgit (yeni ay ve dolunay)": ay_evresi(gunler),
+         "Mevsim: mart başı tepe (kar ve yağış yükü)": mevsim(gunler, 60),
+         "Mevsim: haziran başı tepe": mevsim(gunler, 151),
+         "Gün uzunluğu, yıllık değişim": st(dlod), "Gün uzunluğu, 30 günlük sapma": st(lod30)}
+    dis = ~ogr & ~((gunler >= td.gun("2023-01-30")) & (gunler < td.gun("2024-02-01")))
+    dis25 = dis & ~((gunler >= td.gun("2025-01-15")) & (gunler < td.gun("2025-04-01")))
+    cikti = []
+    for ad, z in Z.items():
+        b, se = beta_bul(z[ogr], lam[ogr], say[ogr])
+        cikti.append(dict(ad=ad, beta=b, se=se) | {n: [round(v, 4) for v in kazanc(b, z[m], lam[m], say[m])]
+                                                   for n, m in (("test", ~ogr), ("dis2023", dis), ("dis2023_2025", dis25))})
+    print("öğrenme: gözlenen", int(say[ogr].sum()), "beklenen", round(float(lam[ogr].sum()), 1))
+    (KLASOR / "faktor_testi.json").write_text(json.dumps(cikti, ensure_ascii=False, indent=1), encoding="utf-8")
+    return cikti

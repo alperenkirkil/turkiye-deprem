@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.1)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -73,8 +73,8 @@ MTA Diri Fay Haritası (2026) kullanılmaz: yazılı izin olmadan çoğaltılmas
 
 1. **Katalog:** USGS, M4,5+, 1990'dan bugüne, derinliği 60 km'ye kadar.
 2. **ETAS:** Her deprem yenilerini tetikler; üstüne arka plan eklenir.
-3. **Küçük depremler:** EMSC'nin M3,5+ kayıtlarından yer yoğunluğu. Arka planın yaklaşık %62'si; 2020–2026 testinde katkısı +0,14 (%95 aralık 0,06–0,25).
-   M3,5–4,4 depremler ayrıca tetikleyici sayılır; çarpanlarını veri belirler (katkı +0,07, aralık 0,03–0,15). Haftalık M5+ oldu/olmadı puanı ise çok az kötüleşti (Brier 0,1539 → 0,1546).
+3. **Küçük depremler:** EMSC'nin M3,5+ kayıtlarından yer yoğunluğu. Arka planın yaklaşık %62'si; 2020–2026 testinde katkısı +0,13 (%95 aralık 0,05–0,19).
+   M3,5–4,4 depremler ayrıca tetikleyici sayılır; çarpanlarını veri belirler (katkı +0,15, aralık 0,10–0,18). Tahmin penceresinde olacak küçük depremler de canlandırılır.
    **GNSS:** Nevada Geodetic Laboratory (MIDAS) istasyon hızlarından gerinim haritası. Arka plana hangi oranda katılacağını veri belirler (küçük depremler eklendikten sonra %0).
 4. **Fay parçaları:** 23 parça; son kırılma ve tekrar aralığından BPT modeliyle kırılma olasılığı.
 5. **Gerilim aktarımı (`gerilim.py`):** Komşu kırılmaların Coulomb gerilimi fayın "saatini" ileri ya da geri alır. İki kırılma arası birikim 30 bar varsayılır.
@@ -85,7 +85,7 @@ MTA Diri Fay Haritası (2026) kullanılmaz: yazılı izin olmadan çoğaltılmas
 8. **Listede olmayan faylar:** EFSM20'de en büyük depremi M6,7+ olan 103 fay. Hız = 0,5 x moment hızı / en büyük depremin momenti; 0,5 bir varsayımdır.
 9. **Sıra etkisi:** Parça i kırılırsa komşu j'nin 5 yıllık olasılığının nasıl değiştiği, Coulomb gerilimiyle.
 10. **Ek etken düğmeleri (asıl hesaba girmez):** manyetik etkinlik ve magma göstergesi (`magma.py`). Magma akışını günlük ölçen ağ olmadığı için gösterge, 14 genç volkanın 40 km çevresinde son 30 gündeki M3+ deprem artışıdır.
-   2020–2026 katkısı +0,07 (%95 aralık -0,01–0,22); 2025 Santorini dönemi çıkarılınca +0,01. Kanıtlanmış değil.
+   Magma göstergesinin 2020–2026 katkısı +0,05 (%95 aralık -0,01–0,16); 2025 Santorini dönemi çıkarılınca +0,01. İkisi de kanıtlanmış değil; manyetik katsayı sıfırdan ayırt edilemiyor.
 
 Bütün formüller: `site/yontem.html`.
 
@@ -95,8 +95,10 @@ panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olab
 
 ## Doğrulama
 
-- Karne (2020-2026, geriye dönük): 130 adet M5+ depremin 18'ine %5 ve üstü olasılık verilmişti. Verilen olasılıklar gerçekleşen sıklıkla uyumlu.
-- Ek etkenler (`faktor_testi.json`): manyetik etkinlik, gelgit, mevsim ve gün uzunluğunun katkısı gösterilemedi.
+- Karne (2020-2026, geriye dönük): 130 adet M5+ depremin 18'ine %5 ve üstü olasılık verilmişti. Haftalık M5+ olasılığı ortalama %19,0 verildi, haftaların %19,5'inde oldu.
+- Bölge genelinde hangi haftada M5+ olacağını ayırt edemiyor (AUC 0,48). Kazanç, depremlerin yerinden ve artçı dönemlerinden geliyor.
+- Sayı: 374 M4,5+ bekledi, 555 oldu. 2023 ve 2025 dizileri dışındaki 301 haftada 240 bekledi, 247 oldu.
+- Ek etkenler (`python turkiye_deprem.py faktor`, `faktor_testi.json`): manyetik etkinlik, gelgit, mevsim ve gün uzunluğunun katkısı gösterilemedi.
 
 - `gerilim.py`, Okada çözümüyle 600'er noktada karşılaştırıldı: yanal atımlı kaynaklarda ortanca fark %2–5, işaret uyumu %99,7 ve üstü;
   normal ve oblik kaynaklarda ortanca fark %7–10, işaret uyumu %98.
@@ -105,8 +107,8 @@ panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olab
   Yani haftalık tahmini iyileştirdikleri gösterilemedi. Asıl kazanç artçı modelinden geliyor.
 - Testte fay parametreleri bugünkü yayınlardan alındı; bu, fay modülüne hafif bir avantaj sağlar.
 
-- Uzun süreli tahmin (`uzun_sinama.json`, 2003–2026): 1 yıllık M6+ için ortalama %48 verildi, yılların %46'sında oldu; M7+ için %11 verildi, %12,5'inde oldu. Hangi yılın hareketli geçeceğini ayırt edemiyor.
-- 5 yıllık M7+ için ortalama %44 verildi, birbirine binen 20 denemenin %60'ında oldu; örnek az.
+- Uzun süreli tahmin (`uzun_sinama.json`, 2003–2026): 1 yıllık M6+ için ortalama %58 verildi, yılların %46'sında oldu; M7+ için %13 verildi, %12,5'inde oldu. Hangi yılın hareketli geçeceğini ayırt edemiyor.
+- 5 yıllık M7+ için ortalama %50 verildi, birbirine binen 20 denemenin %60'ında oldu; örnek az.
 - Veri testleri: `veri_testi.json`.
 
 ## Dünya testi (`dunya.py`)
@@ -114,10 +116,10 @@ panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olab
 `dunya_m6.csv`: USGS, 1990–2026, 5.549 adet M6+ deprem. Panelde yalnızca Türkiye gösterilir; dünya verisi sınama ve kıyas içindir.
 Dosya her `guncelle` ile tazelenir; dünya testi yalnızca `python dunya.py` çalıştırılınca yeniden hesaplanır.
 
-- **Manyetik etkinlik:** işe yarar etki bulunmadı; Türkiye'de ve dünyada öğrenilen yönler birbirinin tersi.
+- **Manyetik etkinlik:** işe yarar etki bulunmadı.
 - **Uzak tetikleme (1.500 km ötesi, M6+):** artış görülmedi. Daha küçük depremler sınanmadı.
 - **Dünya artçı davranışı:** üç biçimde denendi, hiçbirinin katkısı Türkiye 2020–2026 testinde kanıtlanmadı; modele alınmadı.
-- **Kıyas:** M7+ depremden sonra 7 gün, 100 km içinde M6+ görülme oranı dünyada %40; çarpansız model %24 veriyordu, çarpanla yaklaşık aynı.
+- **Kıyas:** M7+ depremden sonra 7 gün, 100 km içinde M6+ görülme oranı dünyada %40; çarpansız model %22 veriyordu, çarpanla %41.
 - Magma ve manto akışı için günlük, dünya çapında ölçüm yoktur; yalnızca volkan çevresindeki deprem artışı dolaylı gösterge olarak sınandı.
 
 ## Bilinen eksikler
@@ -125,6 +127,13 @@ Dosya her `guncelle` ile tazelenir; dünya testi yalnızca `python dunya.py` ça
 - Birlikte kırılma yalnızca listedeki, uç uca gelen ve aynı tür kayan parçalar arasında hesaplanır.
 - Manto akışı, su basıncı ve sismik dalgaların anlık etkisi yok.
 - 1992 Erzincan gibi listede ayrı parça olmayan eski depremlerin yükü hesaba girmiyor.
-- Kırılma tarihi bilinmeyen faylar listede değil.
+- Kırılma tarihi bilinmeyen faylar yalnızca ortalama hızlarıyla hesaba giriyor.
 
 Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC BY-SA 4.0); Natural Earth.
+
+## Sürüm 8.1'de düzeltilen yanlışlar
+
+- Tahmin süresi içinde olacak M3,5–4,4 depremler canlandırılmıyordu; özellikle uzun sürelerde olasılıklar düşük çıkıyordu (1 yıllık M6+ %48 yerine %58).
+- Manyetik katsayı, küçük depremlerin katkısı hesaba katılmadan öğreniliyordu ve yapay olarak büyümüştü (-0,13; düzeltilince -0,04 ± 0,03).
+- Canlı EMSC verisinde ve magma göstergesinde 60 km'den derin depremler ayıklanmıyordu.
+- M7+ bir depremden hemen sonra hesap belleği taşırabiliyordu; iş parçalara bölündü.
