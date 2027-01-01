@@ -1,6 +1,20 @@
-# Tek seferlik: 1900'den beri Türkiye çevresindeki M6+ depremler (USGS ComCat, ISC-GEM kayıtları dahil)
-import urllib.request
-u = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=1900-01-01&endtime=2027-01-02&minmagnitude=5.95&minlatitude=35.5&maxlatitude=42.5&minlongitude=25.5&maxlongitude=45&orderby=time-asc"
-with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "turkiye-deprem-olasilik/8.3"}), timeout=90) as y:
-    m = y.read().decode()
-open("hazirlik/tarihi_m6.csv", "w").write(m); print(len(m.splitlines()))
+import urllib.request, re, pathlib, urllib.parse
+K = pathlib.Path(__file__).parent
+def al(u, s=60):
+    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "turkiye-deprem (github.com/alperenkirkil/turkiye-deprem)"}), timeout=s) as y:
+        return y.read()
+out = []
+for u in ("http://neotec.ginras.ru/index/english/database_eng.html", "http://neotec.ginras.ru/index/english/download.html",
+          "https://essd.copernicus.org/articles/14/4489/2022/", "https://zenodo.org/api/records?q=AFEAD%20active%20faults%20Eurasia&size=10",
+          "https://api.github.com/search/repositories?q=AFEAD+faults"):
+    try:
+        t = al(u).decode("utf-8", "replace")
+        out.append(f"== {u} {len(t)}")
+        out += [urllib.parse.urljoin(u, x) for x in re.findall(r'href="([^"]+)"', t)][:150] if "essd" not in u and "api" not in u else []
+        if "essd" in u:
+            i = t.find("ata availability"); out.append(re.sub(r"<[^>]+>", " ", t[i-50:i+3500]))
+        if "api" in u:
+            out.append(t[:6000])
+    except Exception as h:
+        out.append(f"== {u} HATA {h}")
+(K / "dene_afead.txt").write_text("\n".join(out), encoding="utf-8")
