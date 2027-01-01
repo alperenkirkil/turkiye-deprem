@@ -50,8 +50,8 @@ jobs:
       - name: Siteyi hazırla
         run: |
           mkdir -p yayin
-          sed 's#site/\(tahmin-karnesi\|gecmis\|yontem\).html#\1.html#g' panel.html > yayin/index.html
-          cp site/*.html site/*.json yayin/
+          sed 's#site/\(tahmin-karnesi\|gecmis\|yontem\).html#\1.html#g;s#site/dunya3b.js#dunya3b.js#' panel.html > yayin/index.html
+          cp site/*.html site/*.json site/*.js yayin/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: yayin

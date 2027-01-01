@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 8.2
+Türkiye Deprem Olasılık İzleme - sürüm 8.3
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
@@ -35,6 +35,7 @@ import canli
 import faktorler
 import gerilim
 import birlesik
+import dunya_kose
 import karne
 import magma
 import zamanlama
@@ -204,21 +205,30 @@ def emsc_guncelle():
 
 
 def dunya_guncelle():
-    """USGS'ten dünyadaki M6+ depremler; arşive eklenir, panelde son 30 gün gösterilir."""
+    """USGS'ten dünyadaki M5+ depremler: M6+ olanlar arşive, hepsi ülke tablosuna ve dünya köşesine."""
     yol = KLASOR / "dunya_m6.csv"
     eski = pd.read_csv(yol)
     simdi = datetime.now(timezone.utc)
     bas = min(simdi - timedelta(days=60), pd.to_datetime(eski.time, utc=True, format="ISO8601").max().to_pydatetime())
-    q = urllib.parse.urlencode(dict(format="csv", starttime=bas.strftime("%Y-%m-%dT%H:%M:%S"), minmagnitude=6, orderby="time-asc"))
+    if dunya_kose.TABLO.exists():
+        bas = min(bas, pd.Timestamp(json.loads(dunya_kose.TABLO.read_text(encoding="utf-8"))["son"]).to_pydatetime())
+    q = urllib.parse.urlencode(dict(format="csv", starttime=bas.strftime("%Y-%m-%dT%H:%M:%S"), minmagnitude=5, orderby="time-asc"))
     with urllib.request.urlopen(urllib.request.Request(f"{USGS}?{q}", headers={"User-Agent": "turkiye-deprem"}), timeout=60) as y:
         g = pd.read_csv(io.BytesIO(y.read()))
-    yeni = g.rename(columns=dict(depth="depth_km", mag="magnitude", magType="magnitude_type"))
+    hepsi = g.rename(columns=dict(depth="depth_km", mag="magnitude", magType="magnitude_type")).dropna(subset=["latitude", "longitude", "depth_km", "magnitude"])
+    if hepsi.empty:
+        raise ValueError("boş yanıt")
+    dunya_kose.tablo_guncelle(hepsi)
+    yeni = hepsi[hepsi.magnitude >= 6]
     t = pd.to_datetime(eski.time, utc=True, format="ISO8601")
     gecici = yol.with_suffix(".tmp")
     pd.concat([eski[(t < bas) & ~eski.id.isin(yeni.id)], yeni[eski.columns]]).to_csv(gecici, index=False)
     os.replace(gecici, yol)
-    son = g[pd.to_datetime(g.time, utc=True, format="ISO8601") > simdi - timedelta(days=30)].iloc[::-1]
-    DUNYA_SON.write_text(json.dumps(dict(alindi=simdi.isoformat(), liste=[[r.time, round(r.latitude, 2), round(r.longitude, 2), round(r.depth, 0),
+    son5 = hepsi[pd.to_datetime(hepsi.time, utc=True, format="ISO8601") > simdi - timedelta(days=30)].iloc[::-1]
+    m5 = [[r.time[:16] + "Z", round(r.latitude, 2), round(r.longitude, 2), round(r.depth_km), round(r.magnitude, 1), k, str(r.place)]
+          for r, k in zip(son5.itertuples(), dunya_kose.Ulkeler().bul(son5.latitude, son5.longitude))]
+    son = g[(g.mag >= 6) & (pd.to_datetime(g.time, utc=True, format="ISO8601") > simdi - timedelta(days=30))].iloc[::-1]
+    DUNYA_SON.write_text(json.dumps(dict(alindi=simdi.isoformat(), m5=m5, liste=[[r.time, round(r.latitude, 2), round(r.longitude, 2), round(r.depth, 0),
                          r.mag, str(r.place)] for r in son.itertuples()]), ensure_ascii=False), encoding="utf-8")
     print(f"Dünya: son 30 günde {len(son)} adet M6+ deprem")
 
@@ -228,7 +238,7 @@ def guncelle():
     hata = []
     durum = json.loads(KAYNAK.read_text(encoding="utf-8")) if KAYNAK.exists() else {}
     for ad, is_ in (("USGS", usgs_guncelle), ("AFAD/Kandilli", canli_guncelle), ("Manyetik", faktorler.manyetik_guncelle),
-                    ("EMSC", emsc_guncelle), ("Dünya", dunya_guncelle)):
+                    ("EMSC", emsc_guncelle), ("Dünya", dunya_guncelle), ("Volkan", dunya_kose.volkan_guncelle)):
         simdi = datetime.now(timezone.utc).isoformat()
         try:
             is_()
@@ -238,7 +248,7 @@ def guncelle():
             durum[ad] = dict(durum.get(ad, {}), tamam=False, deneme=simdi)
             print(f"{ad} alınamadı: {h}")
     KAYNAK.write_text(json.dumps(durum, ensure_ascii=False), encoding="utf-8")
-    if len(hata) == 5:
+    if len(hata) == 6:
         raise OSError("hiçbir kaynağa ulaşılamadı")
 
 
@@ -1243,6 +1253,10 @@ def panel_yaz(sonuc, d):
             "veri_testi": json.loads((KLASOR / "veri_testi.json").read_text(encoding="utf-8")) if (KLASOR / "veri_testi.json").exists() else None,
             "kaynak": json.loads(KAYNAK.read_text(encoding="utf-8")) if KAYNAK.exists() else {},
             "dunya_son": json.loads(DUNYA_SON.read_text(encoding="utf-8")) if DUNYA_SON.exists() else None,
+            "ulke": {k: [o["n6"], o.get("son6", [])[:6] or None, o["enb"][:6], o["son5"][:6]] for k, o in json.loads(dunya_kose.TABLO.read_text(encoding="utf-8"))["ulke"].items()}
+            if dunya_kose.TABLO.exists() else {},
+            "volkan_son": json.loads(dunya_kose.VOLKAN.read_text(encoding="utf-8")) if dunya_kose.VOLKAN.exists() else None,
+            "tr_hucre": dunya_kose.turkiye_hucreleri(BU),
             "manyetik_son": pd.read_csv(faktorler.MANYETIK).tarih.iloc[-1],
             "uzun": json.loads((KLASOR / "uzun_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "uzun_sinama.json").exists() else None,
             "dunya": json.loads((KLASOR / "dunya_ogrenimi.json").read_text(encoding="utf-8")) if (KLASOR / "dunya_ogrenimi.json").exists() else None,
@@ -1253,6 +1267,7 @@ def panel_yaz(sonuc, d):
     PANEL.write_text(SABLON.read_text(encoding="utf-8").replace("/*VERI*/null", metin), encoding="utf-8")
     # Web sitesi için tek başına çalışan karne sayfası ve ham verisi
     SITE.mkdir(exist_ok=True)
+    (SITE / "dunya3b.js").write_bytes((KLASOR / "kose" / "dunya3b.js").read_bytes())
     gecmis = KLASOR / "karne_gecmis.json"
     dis = dict(boylam=BOYLAM, enlem=ENLEM, sinir=veri["harita"].get("sinir", []), iller=veri["harita"].get("iller", [])) if veri["harita"] else None
     k = json.dumps(dict(uretim=sonuc["uretim"], canli=sonuc["karne"], gecmis=json.loads(gecmis.read_text(encoding="utf-8"))

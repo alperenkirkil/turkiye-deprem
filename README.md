@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8.2)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.3)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -153,3 +153,10 @@ Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC
 - Zamanlama ölçüldü: aynı yerdeki başarı, kuramsal üst sınır, tazeleme sıklığının etkisi. Ayrıntı: `zamanlama_testi.json`.
 - Haritaya “Şu anki hareketlilik” katmanı, siteye öncü deprem ve zamanlama bölümleri eklendi.
 - Olasılık hesabı değişmedi: denenen hiçbir yeni işaret M5+ depremlerde doğrulanmadı.
+
+## Dünya köşesi (sürüm 8.3, `dunya_kose.py`, `kose/`)
+
+- 3B küre: son 30 günün M5+ depremleri (USGS) oldukları derinlikte, derinlik 3 kat büyütülmüş; etkin volkanlar (NASA EONET'teki açık kayıtlar, USGS HANS alarmları).
+- Ülke bilgisi: 1990'dan beri son M6+, en büyük deprem ve M6+ sayısı (`ulke_deprem.json`). Kıyıdan en çok 200 km açıktaki deprem en yakın ülkeye yazılır. Türkiye dışında olasılık hesaplanmaz.
+- Yakınlaşınca yalnızca Türkiye ve 40 km açığındaki hücrelerin olasılığı görünür.
+- Magma akışı canlı ölçülmez; manto ve çekirdek ölçekli çizimdir.
