@@ -82,8 +82,8 @@ GAMMA = math.log(10)       # tetikleme alanı 10^M ile büyür (varsayım)
 HUCRE = 0.25               # tahmin hücresi, derece
 INCE = 0.05                # arka plan yoğunluğunun hesaplandığı ince ızgara, derece
 ESIKLER = (4.5, 5.0, 6.0, 7.0)
-UFUKLAR = (1, 7, 30, 183, 365, 1826)      # gün: 1 gün ... 6 ay, 1 yıl, 5 yıl
-KOPYA = {183: 80_000, 365: 50_000, 1826: 16_000}      # uzun sürelerde daha az canlandırma yeter
+UFUKLAR = (1, 7, 30, 183, 365, 1826, 3652, 7305)      # gün: 1 gün ... 1, 5, 10, 20 yıl
+KOPYA = {183: 80_000, 365: 50_000, 1826: 16_000, 3652: 8_000, 7305: 4_000}      # uzun sürelerde daha az canlandırma yeter
 BUYUK_M, BUYUK_GUN, BUYUK_KAT = 6.95, 7.0, 2.0        # M7+ sonrası ilk 7 günün artçı çarpanı; dunya.py m7_carpani ile öğrenildi
 GERILIM_DUSUMU = 30.0      # bar; bir kırılmaya kadar biriken gerilim (Toda ve ark. 2023), varsayım
 AFAD_GUN = 3               # USGS'te henüz olmayan M4,5+ AFAD kayıtları bu süre boyunca geçici olarak kullanılır
@@ -1411,13 +1411,13 @@ def sina(ilk="2020-01-01", son=None, pencere=7, n=200_000, tohum=7, fayli=True, 
 
 
 def uzun_sina(ilk=2003):
-    """6 ay, 1 yıl ve 5 yıllık tahminlerin geriye dönük sınaması: her yıl başında yalnızca geçmiş veriyle."""
+    """6 ay, 1, 5 ve 10 yıllık tahminlerin geriye dönük sınaması: her yıl başında yalnızca geçmiş veriyle."""
     d, parcalar, rng = katalog_oku(), fay_oku(), np.random.default_rng(5)
     son, model, sat = gun(veri_sonu()), None, []
     for yil in range(ilk, int(1990 + son / 365.2425) + 1):
         t0 = gun(f"{yil}-01-01")
         model = egit(d, t0, belirsizlik=False, gerinim=arka_katmanlar(t0), tur=4 if model is None else 2, ilk_teta=None if model is None else model.teta)
-        for sure, n in ((183, 12_000), (365, 8_000), (1826, 2_500)):
+        for sure, n in ((183, 12_000), (365, 8_000), (1826, 2_500), (3652, 1_500)):
             if t0 + sure > son + 1:
                 continue
             fd = fay_durumu(parcalar, t0, (sure,), rng, 4000)
