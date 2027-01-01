@@ -96,7 +96,9 @@ panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olab
 ## Doğrulama
 
 - Karne (2020-2026, geriye dönük): 130 adet M5+ depremin 18'ine %5 ve üstü olasılık verilmişti. Haftalık M5+ olasılığı ortalama %19,0 verildi, haftaların %19,5'inde oldu.
-- Bölge genelinde hangi haftada M5+ olacağını ayırt edemiyor (AUC 0,48). Kazanç, depremlerin yerinden ve artçı dönemlerinden geliyor.
+- Bölge genelinde hangi haftada M5+ olacağını neredeyse ayırt edemiyor: AUC 2020–2026'da 0,48; 2008–2026'da 0,59. Modelden üretilen yapay kataloglarda, yani model kusursuz olsaydı, değer 0,55 çıkıyor; 7 yıllık örnekte 0,45–0,62 arasında oynuyor.
+- Aynı yerde zamanlama (en az 1 saat önceki bilgiyle, 2008–2026): bütün M5+ depremler 0,74 (%95 aralık 0,64–0,81); 2023 ve Santorini dışında 0,67 (0,61–0,73); ilk M5+ depremler 0,58 (0,51–0,65); ilk M6+ depremler 0,52 (0,28–0,75, yalnız 15 deprem).
+- Saatlik tazelemenin günlüğe göre kazancı: M4,5+ deprem başına 1,81 (0,33–3,22); 2023 ve Santorini dışında 0,56 (0,25–0,89).
 - Sayı: 374 M4,5+ bekledi, 555 oldu. 2023 ve 2025 dizileri dışındaki 301 haftada 240 bekledi, 247 oldu.
 - Ek etkenler (`python turkiye_deprem.py faktor`, `faktor_testi.json`): manyetik etkinlik, gelgit, mevsim ve gün uzunluğunun katkısı gösterilemedi.
 
@@ -110,6 +112,14 @@ panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olab
 - Uzun süreli tahmin (`uzun_sinama.json`, 2003–2026): 1 yıllık M6+ için ortalama %58 verildi, yılların %46'sında oldu; M7+ için %13 verildi, %12,5'inde oldu. Hangi yılın hareketli geçeceğini ayırt edemiyor.
 - 5 yıllık M7+ için ortalama %50 verildi, birbirine binen 20 denemenin %60'ında oldu; örnek az.
 - Veri testleri: `veri_testi.json`.
+
+## Zamanlama (`zamanlama.py`, `zamanlama_testi.json`)
+
+- Haritadaki “Şu anki hareketlilik” katmanı, 50 km çevrenin anlık ETAS hızının arka plan hızına oranıdır.
+- **Öncü depremler:** 2005'ten beri 128 ilk M5+ depremin 41'inden önceki 24 saatte 30 km içinde M3+ deprem vardı (%32; aynı yerlerde sıradan günde %2). Tersine, M3,0–3,4 bir depremden sonra 7 günde 50 km içinde M5+ olma oranı %0,27.
+- ETAS her depremi olası öncü sayar. Ayrı bir öncü çekirdeği (büyüklük x yaş dilimi) ek katkı sağlamadı: 0,04 (-0,02–0,12).
+- Denenip alınmayanlar: küçük deprem artışı, hızlanma, sessizleşme, b değeri, küme özellikleri, EEPAS, dünya etkinliği, modelin kendi hatasından düzeltme, parça ağırlıkları. Öğrenme yalnız önceki yıllarda, sınama 2014–2026'da; 90 günlük bloklarla yeniden örnekleme.
+- M2+ depremler (EMSC, 165.197 kayıt) de denendi; M3+ kullanmaya göre iyileşme görülmedi.
 
 ## Dünya testi (`dunya.py`)
 
@@ -137,3 +147,9 @@ Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC
 - Manyetik katsayı, küçük depremlerin katkısı hesaba katılmadan öğreniliyordu ve yapay olarak büyümüştü (-0,13; düzeltilince -0,04 ± 0,03).
 - Canlı EMSC verisinde ve magma göstergesinde 60 km'den derin depremler ayıklanmıyordu.
 - M7+ bir depremden hemen sonra hesap belleği taşırabiliyordu; iş parçalara bölündü.
+
+## Sürüm 8.2
+
+- Zamanlama ölçüldü: aynı yerdeki başarı, kuramsal üst sınır, tazeleme sıklığının etkisi. Ayrıntı: `zamanlama_testi.json`.
+- Haritaya “Şu anki hareketlilik” katmanı, siteye öncü deprem ve zamanlama bölümleri eklendi.
+- Olasılık hesabı değişmedi: denenen hiçbir yeni işaret M5+ depremlerde doğrulanmadı.

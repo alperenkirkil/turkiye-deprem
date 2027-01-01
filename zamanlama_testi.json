@@ -1,0 +1,353 @@
+{
+ "donem": "2008–2026",
+ "bilgi": "en az 1 saat önceki bilgiyle",
+ "basari": [
+  {
+   "ad": "Bütün M5+ depremler",
+   "n": 225,
+   "puan": [
+    0.736,
+    0.642,
+    0.807
+   ],
+   "zaman5": 0.0928,
+   "yakalanan5": 0.502
+  },
+  {
+   "ad": "2023 ve 2025 Santorini dizileri çıkınca",
+   "n": 168,
+   "puan": [
+    0.669,
+    0.612,
+    0.729
+   ],
+   "zaman5": 0.0722,
+   "yakalanan5": 0.381
+  },
+  {
+   "ad": "Yalnız ilk depremler, M4,5+",
+   "n": 391,
+   "puan": [
+    0.615,
+    0.569,
+    0.657
+   ],
+   "zaman5": 0.0427,
+   "yakalanan5": 0.197
+  },
+  {
+   "ad": "Yalnız ilk depremler, M5+",
+   "n": 115,
+   "puan": [
+    0.581,
+    0.509,
+    0.645
+   ],
+   "zaman5": 0.044,
+   "yakalanan5": 0.148
+  },
+  {
+   "ad": "Yalnız ilk depremler, M6+",
+   "n": 15,
+   "puan": [
+    0.523,
+    0.284,
+    0.751
+   ],
+   "zaman5": 0.0606,
+   "yakalanan5": 0.267
+  }
+ ],
+ "buyuk": [
+  [
+   "2011-10-23",
+   "Van",
+   7.1,
+   1.3
+  ],
+  [
+   "2020-01-24",
+   "Elazığ Sivrice",
+   6.7,
+   1.99
+  ],
+  [
+   "2020-10-30",
+   "Sisam (İzmir)",
+   7.0,
+   1.23
+  ],
+  [
+   "2023-02-06",
+   "Pazarcık",
+   7.8,
+   2.46
+  ],
+  [
+   "2023-02-06",
+   "Elbistan (9 saat sonra)",
+   7.5,
+   10412
+  ],
+  [
+   "2025-04-23",
+   "İstanbul açıkları",
+   6.2,
+   1.25
+  ],
+  [
+   "2025-08-10",
+   "Balıkesir Sındırgı",
+   6.1,
+   105
+  ]
+ ],
+ "oncu": {
+  "sonra": [
+   {
+    "aralik": [
+     3.0,
+     3.4
+    ],
+    "n": 7488,
+    "buyuk1": 0.0485,
+    "buyuk7": 0.1364,
+    "m5": 0.0027,
+    "m5_ar": [
+     0.0016,
+     0.0041
+    ]
+   },
+   {
+    "aralik": [
+     3.5,
+     3.9
+    ],
+    "n": 2932,
+    "buyuk1": 0.0358,
+    "buyuk7": 0.0829,
+    "m5": 0.0085,
+    "m5_ar": [
+     0.0055,
+     0.0126
+    ]
+   },
+   {
+    "aralik": [
+     4.0,
+     4.4
+    ],
+    "n": 1064,
+    "buyuk1": 0.0263,
+    "buyuk7": 0.0498,
+    "m5": 0.0122,
+    "m5_ar": [
+     0.0065,
+     0.0208
+    ]
+   },
+   {
+    "aralik": [
+     4.5,
+     4.9
+    ],
+    "n": 329,
+    "buyuk1": 0.0395,
+    "buyuk7": 0.0851,
+    "m5": 0.0578,
+    "m5_ar": [
+     0.0351,
+     0.0887
+    ]
+   },
+   {
+    "aralik": [
+     5.0,
+     5.9
+    ],
+    "n": 152,
+    "buyuk1": 0.0329,
+    "buyuk7": 0.0658,
+    "m5": 0.1447,
+    "m5_ar": [
+     0.093,
+     0.2109
+    ]
+   }
+  ],
+  "once": {
+   "n": 128,
+   "gun1": 41,
+   "gun1_olagan": 0.023,
+   "gun7": 57,
+   "gun7_olagan": 0.136
+  }
+ },
+ "denenen": [
+  {
+   "ad": "Tahmini günde bir yerine saatte bir tazelemek",
+   "fark": [
+    1.807,
+    0.33,
+    3.223
+   ],
+   "ilk": null,
+   "sonuc": "işe yarıyor; site bunu yapıyor (2023 ve Santorini dışında 0,56)"
+  },
+  {
+   "ad": "Modelin son hatasını düzeltmek (beklenen / görülen küçük deprem, 1 yıl)",
+   "fark": [
+    0.071,
+    0.003,
+    0.163
+   ],
+   "ilk": [
+    0.033,
+    0.005,
+    0.061
+   ],
+   "sonuc": "M5+ depremlerde doğrulanmadı (0,02; aralık 0’ı içeriyor); kullanılmıyor"
+  },
+  {
+   "ad": "Sessizleşme (90 gün, 100 km)",
+   "fark": [
+    0.024,
+    0.01,
+    0.04
+   ],
+   "ilk": [
+    0,
+    -0.01,
+    0.009
+   ],
+   "sonuc": "küçük bir katkı var ama ilk depremlerde yok; kullanılmıyor"
+  },
+  {
+   "ad": "Ayrı bir öncü deprem katsayısı (M3+, son saatler ve günler)",
+   "fark": [
+    0.04,
+    -0.02,
+    0.119
+   ],
+   "ilk": null,
+   "sonuc": "ek katkı kanıtlanamadı; etkisi zaten modelde"
+  },
+  {
+   "ad": "Küçük deprem artışı (M3+, 30 gün)",
+   "fark": [
+    0.02,
+    -0.042,
+    0.102
+   ],
+   "ilk": [
+    0.01,
+    -0.01,
+    0.028
+   ],
+   "sonuc": "ek katkı kanıtlanamadı"
+  },
+  {
+   "ad": "Hızlanma (3 gün / 30 gün)",
+   "fark": [
+    -0.008,
+    -0.013,
+    -0.004
+   ],
+   "ilk": [
+    -0.003,
+    -0.009,
+    0.003
+   ],
+   "sonuc": "zarar veriyor"
+  },
+  {
+   "ad": "b değeri düşüşü",
+   "fark": [
+    -0.002,
+    -0.004,
+    0
+   ],
+   "ilk": [
+    0,
+    -0.002,
+    0.002
+   ],
+   "sonuc": "katkı yok"
+  },
+  {
+   "ad": "Kümedeki büyüklüklerin birbirine yakınlığı",
+   "fark": [
+    -0.009,
+    -0.036,
+    0.023
+   ],
+   "ilk": [
+    0.004,
+    -0.004,
+    0.012
+   ],
+   "sonuc": "katkı gösterilemedi"
+  },
+  {
+   "ad": "Yıllar süren büyüklük artışı (EEPAS)",
+   "fark": [
+    0,
+    -0.003,
+    0.006
+   ],
+   "ilk": [
+    -0.007,
+    -0.017,
+    0.004
+   ],
+   "sonuc": "katkı gösterilemedi"
+  },
+  {
+   "ad": "Dünyadaki M6,5+ depremler, son 7 gün",
+   "fark": [
+    0.016,
+    -0.004,
+    0.028
+   ],
+   "ilk": [
+    0.001,
+    -0.009,
+    0.009
+   ],
+   "sonuc": "katkı gösterilemedi"
+  },
+  {
+   "ad": "Dünyadaki M7+ depremler, son 30 gün",
+   "fark": [
+    -0.024,
+    -0.051,
+    0.01
+   ],
+   "ilk": [
+    0,
+    -0.009,
+    0.011
+   ],
+   "sonuc": "katkı gösterilemedi"
+  },
+  {
+   "ad": "Model parçalarının ağırlığını yeniden öğrenmek",
+   "fark": [
+    0.009,
+    -0.028,
+    0.031
+   ],
+   "ilk": null,
+   "sonuc": "katkı gösterilemedi"
+  }
+ ],
+ "bolge": {
+  "hafta19": 0.586,
+  "hafta7": 0.465,
+  "tavan": 0.55,
+  "tavan_aralik7": [
+   0.45,
+   0.62
+  ]
+ }
+}

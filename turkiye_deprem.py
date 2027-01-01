@@ -37,6 +37,7 @@ import gerilim
 import birlesik
 import karne
 import magma
+import zamanlama
 
 KLASOR = Path(__file__).resolve().parent
 KATALOG = KLASOR / "katalog.csv"
@@ -1187,6 +1188,11 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         print(f"Magma göstergesi hesaplanamadı: {h}")
         sonuc["magma"], magma_oran = None, None
     sonuc["sira"] = sira_etkisi(parcalar, durum, t0)
+    try:
+        sonuc["zamanlama"] = zamanlama.bugun(model, d, t0, BU)
+    except Exception as h:
+        print(f"Zamanlama göstergesi hesaplanamadı: {h}")
+        sonuc["zamanlama"] = None
     try:
         my = manyetik_etki(model, d, t0)
     except Exception as h:      # manyetik veri yoksa yalnızca katkısız sonuç verilir

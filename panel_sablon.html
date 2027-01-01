@@ -71,7 +71,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 12px}nav a{color:var(-
 <main>
 <h1>Türkiye Deprem Olasılık İzleme</h1>
 <div class="durumk" id="durumk"><div class="ust"><b id="zaman"></b><span class="soluk" id="once"></span></div><div class="kaynak" id="kaynaklar"></div><button id="yenile" hidden style="margin-top:8px">Yeni hesap hazır, sayfayı yenile</button></div>
-<nav aria-label="Sayfa bölümleri"><a href="#hb">Harita</a><a href="#cubuk">Tahmin çubuğu</a><a href="#son">Son depremler</a><a href="#faylar">Fay parçaları</a><a href="site/gecmis.html">Geçmiş tahminler</a><a href="site/tahmin-karnesi.html">Tahmin karnesi</a><a href="site/yontem.html">Nasıl hesaplanıyor? (formüller)</a></nav>
+<nav aria-label="Sayfa bölümleri"><a href="#hb">Harita</a><a href="#zamanb">Nerede hareketlilik arttı?</a><a href="#cubuk">Tahmin çubuğu</a><a href="#oncu">Öncü depremler</a><a href="#son">Son depremler</a><a href="#faylar">Fay parçaları</a><a href="site/gecmis.html">Geçmiş tahminler</a><a href="site/tahmin-karnesi.html">Tahmin karnesi</a><a href="site/yontem.html">Nasıl hesaplanıyor? (formüller)</a></nav>
 <div class="kutu uyari"><b>Bu bir erken uyarı sistemi değildir.</b> Sarsıntı gelmeden haber vermez ve deprem günü bildirmez; yalnızca olasılık hesaplar. Düşük olasılık güvende olunduğu anlamına gelmez. Resmî bilgi için AFAD’ı izleyin.<div id="eski" hidden style="margin-top:8px"></div></div>
 <p id="duzey" style="font-size:1.1rem"></p>
 <div class="sec"><div class="ek" id="sec" role="group" aria-label="Tahmin süresi"></div><span class="ayrac" aria-hidden="true"></span><div class="ek" id="ekler" role="group" aria-label="Hesaba katılacak ek etkenler"></div></div>
@@ -94,6 +94,8 @@ nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 12px}nav a{color:var(-
 <div class="tablo"><table id="yerler"></table></div>
 <p class="soluk" style="margin-top:8px">Haritadaki numaralı daireler bu yerlerdir (50 km çevresi). Olasılığın görece yüksek olması orada deprem olacağı, listede olmamak da güvende olunduğu anlamına gelmez.</p>
 
+<section id="zamanb"></section>
+
 <h2 id="cubuk">Tahmin çubuğu</h2>
 <p>Seçtiğiniz yerde ve sürede orta ve büyük deprem olasılığı. Her etkenin tek başına ne değiştirdiği ayrı çubukta görünür. Çubuk 30 güne kadar %0–51, daha uzun sürelerde %0–100 arasıdır.</p>
 <div class="sec"><label for="il">Yer</label><select id="il"></select></div>
@@ -107,6 +109,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 12px}nav a{color:var(-
 <section id="dunyason"></section>
 <section id="sonbuyuk"></section>
 <section id="sonrasi"></section>
+<section id="oncu"></section>
 
 <h2 id="faylar">Fay parçaları: uzun süredir bekleyenler</h2>
 <p>Her parçanın son büyük kırılmasına, tekrar aralığına ve komşu depremlerin bindirdiği yüke göre yeniden kırılma olasılığı.</p>
@@ -120,6 +123,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 12px}nav a{color:var(-
 <p class="soluk" id="gbilgi" style="margin-top:8px">1990’dan bugüne yılda kaydedilen M4,5+ deprem. Bir çubuğa dokunun.</p>
 <div class="tablo"><table id="enbuyuk"></table></div>
 
+<section id="zamantest"></section>
 <section id="sinama"></section>
 
 <h2>Hangi veri tahmini iyileştiriyor?</h2>
@@ -127,7 +131,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin:4px 0 12px}nav a{color:var(-
 <div class="tablo"><table id="veri"></table></div>
 <ul style="margin-top:12px">
 <li><b>Arka plan haritası:</b> <span id="gpay"></span> Paylar geçmiş depremleri en iyi açıklayan değerlerdir.</li>
-<li><b>GNSS (GPS):</b> İstasyon hızlarından kabuğun nerede hızlı gerildiği hesaplanıyor; haritada “GNSS gerinimi” katmanından bakabilirsiniz.</li>
+<li><b>GNSS (GPS) gerinimi:</b> Yere sabitlenmiş GPS istasyonları yılda kaç milimetre, hangi yöne kaydıklarını ölçer. Komşu istasyonlar farklı hızla kayıyorsa aradaki kabuk esniyor demektir; gerinim bu esnemenin yıllık hızıdır. 100 değeri, 100 km’lik kabuğun yılda 1 cm esnemesi demektir. Nerede enerji biriktiğini gösterir, ne zaman kırılacağını göstermez. Haritada katman olarak duruyor; olasılık hesabındaki payı şu an yukarıda yazan değerdir.</li>
 <li><b>Listede olmayan faylar:</b> Son kırılma tarihi bilinmeyen 103 fay, Avrupa Fay Kaynak Modeli’ndeki (EFSM20) yıllık kayma hızına göre, zamandan bağımsız olarak hesaba giriyor.</li>
 <li><b>MTA Diri Fay Haritası (2026):</b> Kullanılmıyor. MTA, verinin yazılı izin olmadan çoğaltılmasına, değiştirilmesine ve yayımlanmasına izin vermiyor. Resmî harita: <a href="https://tdfh.mta.gov.tr" style="color:var(--vurgu)">tdfh.mta.gov.tr</a>.</li>
 <li><b>Manyetik etkinlik:</b> Günlük Ap indeksiyle iki sonuç ayrı veriliyor. Swarm uydusunun kendi verisi bu sürümde yok.</li>
@@ -152,6 +156,7 @@ const V=/*VERI*/null;
 const $=i=>document.getElementById(i),NS="http://www.w3.org/2000/svg";
 const sayi=(v,n)=>v.toLocaleString("tr-TR",{maximumFractionDigits:n,minimumFractionDigits:n});
 const yuz=p=>{const y=p*100;return y>=99.5?"%99’dan çok":y===0?"~%0":y<.001?"&lt;%0,001":"%"+sayi(y,y<.01?3:y<1?2:y<10?1:0)};
+const katyaz=v=>v>=20?sayi(v>=1000?Math.round(v/100)*100:Math.round(v),0):sayi(v,1);
 const isa=(v,n=2)=>`<span class="${v>0?"arti":"eksi"}">${v>0?"+":"−"}${sayi(Math.abs(v),n)}</span>`;
 const tarih=s=>new Date(s).toLocaleString("tr-TR",{dateStyle:"long",timeStyle:"short",timeZone:"Europe/Istanbul"});
 $("zaman").textContent="Son hesaplama: "+new Date(V.uretim).toLocaleString("tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Istanbul"});
@@ -199,12 +204,13 @@ function yerler(){const S=EK,ek1=S.magma||S.manyetik;let L=((V.ufuklar[gs].yerle
   ek("circle",{r:14,fill:"var(--vurgu)"},n);ek("text",{y:6,"text-anchor":"middle","font-size":18,"font-weight":700,fill:"var(--zemin)"},n).textContent=i+1});
  $("yb").textContent=`${MB()} olasılığının öne çıktığı yerler, ${AD[gs]}`;
  $("yerler").innerHTML=`<thead><tr><th>Yer</th><th>${MB()} olasılığı</th>${ek1?"<th>Ek etkensiz</th>":""}<th>Sakin dönem</th><th>Neden öne çıkıyor?</th></tr></thead><tbody>${L.map((q,i)=>`<tr><td>${i+1}. ${q.ad}</td><td><b>${yuz(q.p)}</b></td>${ek1?`<td>${yuz(q.ham)}</td>`:""}<td>${q.sakin==null?"–":yuz(q.sakin)}</td><td>${q.neden}</td></tr>`).join("")}</tbody>`;olcekle()}
-function harita(){const u=V.ufuklar[gs],p=katm==="p",A=p?u.alan[bm].map((v,q)=>us(v,kat(q))):V.gerinim.flat(),enb=Math.max(...A),renk=p?"--bas":"--ger";
- $("hb").textContent=p?`Önümüzdeki ${AD[gs]} içinde ${MB()} deprem olasılığı, hücre başına`:"GNSS gerinimi: yer kabuğu nerede hızlı geriliyor?";
- $("olcek").innerHTML=p?`0 – ${yuz(enb)} (yaklaşık 22 × 28 km hücre)`:`0 – ${sayi(enb,0)} (yılda milyarda bir birim)`;
+const ZM=V.zamanlama;
+function harita(){const u=V.ufuklar[gs],p=katm==="p",z=katm==="k",A=z?ZM.kat.map(v=>Math.max(0,Math.log10(v))):p?u.alan[bm].map((v,q)=>us(v,kat(q))):V.gerinim.flat(),enb=z?3:Math.max(...A),renk=p||z?"--bas":"--ger";
+ $("hb").textContent=z?"Şu an olağanın kaç katı hareketli? (50 km çevresi)":p?`Önümüzdeki ${AD[gs]} içinde ${MB()} deprem olasılığı, hücre başına`:"GNSS gerinimi: yer kabuğu nerede hızlı geriliyor?";
+ $("olcek").innerHTML=z?"1 kat (olağan) – 1.000 kat ve üstü":p?`0 – ${yuz(enb)} (yaklaşık 22 × 28 km hücre)`:`0 – ${sayi(enb,0)} (yılda milyarda bir birim)`;
  $("serit").style.background=`linear-gradient(90deg,rgba(var(${renk}),0),rgba(var(${renk}),.9))`;
  hucreler.replaceChildren();
- A.forEach((v,q)=>{const e=e0+Math.floor(q/NX)*h,b=b0+(q%NX)*h;ek("rect",{class:"hucre",x:px(b),y:py(e+h),width:k*h+.4,height:ky*h+.4,fill:`rgba(var(${renk}),${(.9*Math.sqrt(v/enb)*(p?1:Math.sqrt(v/enb))).toFixed(3)})`},hucreler)});
+ A.forEach((v,q)=>{const e=e0+Math.floor(q/NX)*h,b=b0+(q%NX)*h;ek("rect",{class:"hucre",x:px(b),y:py(e+h),width:k*h+.4,height:ky*h+.4,fill:`rgba(var(${renk}),${(.9*(z?Math.min(1,v/enb):Math.sqrt(v/enb)*(p?1:Math.sqrt(v/enb)))).toFixed(3)})`},hucreler)});
  volk.replaceChildren();$("volkl").hidden=!EK.magma;if(EK.magma&&MG)MG.volkan.forEach(v=>{const n=ek("g",{class:"hl","data-x":px(v.boylam),"data-y":py(v.enlem)},volk);ek("circle",{cx:px(v.boylam),cy:py(v.enlem),r:40/111.19*ky,fill:"none",stroke:"var(--fay)","stroke-dasharray":"5 4","stroke-width":1.6,"vector-effect":"non-scaling-stroke"},volk);ek("path",{d:"M-9 7L0 -9L9 7Z",fill:v.kat>1.1?"var(--fay)":"var(--kart)",stroke:"var(--fay)","stroke-width":2},n)});olcekle()}
 // ---- yakınlaştırma
 let gor={x:0,y:0,w:G,h:Y};
@@ -239,6 +245,7 @@ function ipucu(ev,dokun){const[x,y]=nokta(ev),b=b0+x/k,e=e1-y/ky;if(b<b0||b>=b1|
  if(on)t+=`<div>Seçili etkenlerin çarpanı: <b>×${sayi(c,2)}</b></div>`;
  if(f&&f[0]<40)t+=`<div>Fay: ${f[1].ad}, ${sayi(f[0],0)} km. Son kırılma ${yilAd(f[1].son)}, 30 yılda ${yuz(f[1].p[7])}</div>`;
  if(v&&v[0]<MG.etki_gun+10)t+=`<div>Volkan: ${v[1].ad}, ${sayi(v[0],0)} km. Son 30 günde ${v[1].son30} deprem (ortalama ${sayi(v[1].ortalama,1)})</div>`;
+ if(ZM)t+=`<div>Şu anki hareketlilik (50 km çevresi): olağanın <b>${katyaz(ZM.kat[q])}</b> katı</div>`;
  if(V.gerinim)t+=`<div>GNSS gerinimi: ${sayi(V.gerinim.flat()[q],0)}</div>`;
  t+=`<div>25 km içinde son 7 gün: ${D.length} deprem${en?`, en büyüğü M${sayi(en[4],1)}`:""}</div>`;
  const B=$("ipucu");B.innerHTML=t;B.hidden=false;const r=B.getBoundingClientRect(),W=innerWidth,Hh=innerHeight;let X=ev.clientX+16,Z=ev.clientY+16;if(X+r.width>W-8)X=ev.clientX-r.width-16;if(Z+r.height>Hh-8)Z=ev.clientY-r.height-16;
@@ -270,7 +277,7 @@ $("il").replaceChildren(...[...$("il").children].sort((a,b)=>a.textContent.local
 try{const a=localStorage.getItem("il");if(a&&(a===TUM||V.il_yeri.some(i=>i[0]===a)))$("il").value=a}catch(e){}
 $("il").onchange=()=>{il();try{localStorage.setItem("il",$("il").value)}catch(e){}};
 function katmanlar(){document.querySelectorAll("#katman button").forEach(q=>q.setAttribute("aria-pressed",q.dataset.k===katm))}
-[["p","Deprem olasılığı"],...(V.gerinim?[["g","GNSS gerinimi"]]:[])].forEach(([a,t])=>{const b=document.createElement("button");b.textContent=t;b.dataset.k=a;b.setAttribute("aria-pressed",a===katm);b.onclick=()=>{katm=a;katmanlar();harita()};$("katman").appendChild(b)});
+[["p","Deprem olasılığı"],...(ZM?[["k","Şu anki hareketlilik"]]:[]),...(V.gerinim?[["g","GNSS gerinimi"]]:[])].forEach(([a,t])=>{const b=document.createElement("button");b.textContent=t;b.dataset.k=a;b.setAttribute("aria-pressed",a===katm);b.onclick=()=>{katm=a;katmanlar();harita()};$("katman").appendChild(b)});
 Object.keys(V.ufuklar).forEach(g=>{const b=document.createElement("button");b.textContent=AD[g];b.dataset.g=g;b.onclick=()=>goster(g);$("sec").appendChild(b)});
 goster("7");
 const B=V.son_buyuk;
@@ -291,6 +298,13 @@ $("fay").innerHTML="<thead><tr><th>Parça</th><th>Beklenen büyüklük</th><th>S
   if(y[0]%5===0)ek("text",{x:47+i*w+w/2,y:242,"text-anchor":"middle","font-size":14,fill:"var(--soluk)"},g).textContent=y[0]});
  $("enbuyuk").innerHTML="<thead><tr><th>1990’dan beri en büyükler</th><th>Büyüklük</th><th>Enlem</th><th>Boylam</th></tr></thead><tbody>"+V.istatistik.buyuk.map(b=>`<tr><td>${tarih(b[0])}</td><td>${sayi(b[1],1)}</td><td>${sayi(b[2],2)}</td><td>${sayi(b[3],2)}</td></tr>`).join("")+"</tbody>"}
 {const p=V.model.paylar||{},k=p.kucuk||0,g=p.gnss||0;$("gpay").textContent=`%${sayi(100*k,0)} küçük depremler, %${sayi(100*g,0)} GNSS gerinimi, kalanı M4,5+ depremler.`}
+if(ZM){const T=ZM.test,p7=z=>{const ic=cevre(z.boylam,z.enlem);let t=0;V.ufuklar["7"].alan["5.0"].forEach((p,q)=>{if(ic(q))t+=hiz(p)});return 1-Math.exp(-t)};
+ $("zamanb").innerHTML=`<h2>Şu an nerede hareketlilik arttı?</h2><p>Bir yerde deprem olasılığının ne zaman yükseldiğini gösteren en güvenilir işaret, orada yeni deprem olmasıdır. Aşağıda, şu anki deprem hızı kendi olağan düzeyinin en az 2 katına çıkan yerler var. Haritada “Şu anki hareketlilik” katmanından tamamını görebilirsiniz.</p>${ZM.yerler.length?`<div class="tablo"><table><thead><tr><th>Yer</th><th>Olağanın kaç katı?</th><th>7 günde M5+ olasılığı</th><th>Buna yol açan deprem</th></tr></thead><tbody>${ZM.yerler.map(z=>`<tr><td>${z.ad}</td><td><b>${katyaz(z.kat)}</b></td><td>${yuz(p7(z))}</td><td>${z.deprem?`M${sayi(z.deprem[1],1)}, ${new Date(z.deprem[0]).toLocaleDateString("tr-TR",{day:"numeric",month:"long",timeZone:"Europe/Istanbul"})}`:"–"}</td></tr>`).join("")}</tbody></table></div>`:"<p>Şu an olağanın 2 katını aşan yer yok.</p>"}<p class="soluk" style="margin-top:8px">Kat büyük olsa da olasılık çoğu zaman küçük kalır: çok küçük bir sayının 20 katı hâlâ küçüktür. Listede olmamak güvende olmak demek değildir.</p>`;
+ if(T){const O=T.oncu,ar=a=>`(${sayi(a[1],2)} – ${sayi(a[2],2)})`,f=a=>a?`${sayi(a[0],3)} (${sayi(a[1],3)} – ${sayi(a[2],3)})`:"–",B=m=>m[0]<5?`M${sayi(m[0],1)} – ${sayi(m[1],1)}`:`M${sayi(m[0],1)} – ${sayi(m[1],1)}`;
+ $("oncu").innerHTML=`<h2>Büyük depremin öncüsü olur mu?</h2><p>Bazen olur. 2005’ten beri bu bölgede, çevresinde bir yıldır M5+ olmamış yerlerde olan ${O.once.n} M5+ depremin ${O.once.gun1} tanesinden (${yuz(O.once.gun1/O.once.n)}) önceki 24 saatte, 30 km yakında M3+ bir deprem kaydedilmişti. Aynı yerlerde sıradan bir günde bu oran ${yuz(O.once.gun1_olagan)}.</p><p><b>Ama tersi doğru değil:</b> küçük bir depremin öncü olup olmadığı, büyüğü gelmeden anlaşılamıyor. Küçük depremlerin ezici çoğunluğunun arkasından M5+ gelmedi:</p><div class="tablo"><table><thead><tr><th>Olan deprem</th><th>Örnek sayısı</th><th>24 saatte daha büyüğü</th><th>7 günde daha büyüğü</th><th>7 günde M5+</th></tr></thead><tbody>${O.sonra.map(s=>`<tr><td>${B(s.aralik)}</td><td>${s.n.toLocaleString("tr-TR")}</td><td>${yuz(s.buyuk1)}</td><td>${yuz(s.buyuk7)}</td><td><b>${yuz(s.m5)}</b> <span class="soluk">(${yuz(s.m5_ar[0])} – ${yuz(s.m5_ar[1])})</span></td></tr>`).join("")}</tbody></table></div><p class="soluk" style="margin-top:8px">50 km çevresi; son 30 günde yakınında aynı ya da daha büyüğü olmuş depremler tabloda sayılmadı. Öncüsü görülen 41 depremin 4’ü Şubat 2023 dizisinin parçasıydı. Hesap her M3,5+ depremi zaten olası bir öncü sayar ve olasılığı kendiliğinden yükseltir.</p>`;
+ $("zamantest").innerHTML=`<h2>Zamanı ne kadar bilebiliyor?</h2><p>Soru şu: deprem olduğunda, o yerin olasılığı kendi sıradan zamanlarına göre yüksek miydi? Her deprem için yalnızca en az 1 saat öncesine kadarki bilgi kullanıldı (${T.donem}). Yazı tura 0,50, kusursuz tahmin 1 alır.</p><div class="tablo"><table><thead><tr><th>Depremler</th><th>Sayı</th><th>Zamanlama puanı (%95 aralık)</th><th>Olağanın 5 katını aştığı süre</th><th>Depremlerin bu sürede olan payı</th></tr></thead><tbody>${T.basari.map(b=>`<tr><td>${b.ad}</td><td>${b.n}</td><td><b>${sayi(b.puan[0],2)}</b> ${ar(b.puan)}</td><td>${yuz(b.zaman5)}</td><td>${yuz(b.yakalanan5)}</td></tr>`).join("")}</tbody></table></div><p style="margin-top:8px">“İlk deprem”, çevresinde son 30 günde M4,5+ olmamış depremdir. Yani artçılarda ve süren dizilerde zamanlama yazı turadan belirgin iyi; ilk depremlerde az iyi; <b>büyük ilk depremlerde (M6+) yazı turadan farkı gösterilemiyor.</b></p>
+ <h3>Büyük depremlerden 1 saat önce o yer olağanın kaç katındaydı?</h3><div class="tablo"><table><thead><tr><th>Deprem</th><th>Büyüklük</th><th>Olağanın kaç katı</th></tr></thead><tbody>${T.buyuk.map(b=>`<tr><td>${new Date(b[0]).toLocaleDateString("tr-TR",{dateStyle:"long"})}, ${b[1]}</td><td>${sayi(b[2],1)}</td><td>${katyaz(b[3])}</td></tr>`).join("")}</tbody></table></div>
+ <h3>Zamanlamayı iyileştirmek için denenenler</h3><p>Her işaretin katsayısı önceki yıllardan öğrenildi, modelin görmediği sonraki yılda sınandı (2014–2026). Katkı deprem başınadır. Ellinin üzerinde çeşit denendiği için birkaçının rastlantıyla iyi görünmesi beklenir; kullanılması için M5+ depremlerde de doğrulanması arandı.</p><div class="tablo"><table><thead><tr><th>Denenen</th><th>Bütün depremlerde katkı</th><th>Yalnız ilk depremlerde</th><th>Sonuç</th></tr></thead><tbody>${T.denenen.map(v=>`<tr><td style="white-space:normal">${v.ad}</td><td>${f(v.fark)}</td><td>${f(v.ilk)}</td><td style="white-space:normal">${v.sonuc}</td></tr>`).join("")}</tbody></table></div>`}}
 if(V.veri_testi)$("veri").innerHTML=`<thead><tr><th>Veri</th><th>Katkı (%95 aralık)</th><th>Sonuç</th></tr></thead><tbody>${V.veri_testi.map(v=>`<tr><td>${v.ad}</td><td>${sayi(v.fark[0],3)} (${sayi(v.fark[1],3)} – ${sayi(v.fark[2],3)})</td><td style="white-space:normal">${v.sonuc}</td></tr>`).join("")}</tbody>`;
 $("fayd").textContent=`Tablodaki ${F.length} parçanın geçen süresi ve gerilimi izleniyor; öteki faylar yalnızca ortalama hızlarıyla hesaba giriyor.`;
 if(V.sira&&V.sira.length){const L=V.sira;$("sira").innerHTML=`<h3 id="sb">Sıra etkisi: biri kırılırsa sırada hangisi yaklaşır?</h3><p>Kırılma sırası önemlidir: bir parçanın kırılması komşusunu yaklaştırırken bir başkasını uzaklaştırabilir. Kırıldığını varsaymak istediğiniz parçayı seçin.</p><div class="sec"><label for="ss">Kırılan parça</label><select id="ss">${L.map((q,i)=>`<option value="${i}">${q.ad} (5 yılda ${yuz(q.p)})</option>`).join("")}</select></div><div class="tablo"><table id="st"></table></div><p class="soluk" style="margin-top:8px">Gerilim değişiminden hesaplanır; 5 yıllık olasılıktır. Artçıların ve depremin anlık sarsıntısının etkisi bu tabloda yoktur.</p>`;
@@ -316,7 +330,7 @@ if(S){$("mkat").textContent=sayi(S.kazanc_guncel[0],2);const kz=a=>sayi(a[0],2)+
  <h2>“Evet / hayır” deseydi ne olurdu?</h2>
  <p>${S.hafta} haftanın ${S.m5_hafta} tanesinde M5+ deprem oldu. Olasılık belli bir eşiği geçince “bu hafta deprem olacak” deseydi:</p>
  <div class="tablo"><table><thead><tr><th>Eşik</th><th>“Olacak” denen hafta</th><th>Tutan</th><th>Boşa çıkan</th><th>Kaçırılan depremli hafta</th></tr></thead><tbody>${S.evet_hayir.map(x=>`<tr><td>${yuz(x.esik)} ve üstü</td><td>${x.uyari}</td><td>${x.tutan}</td><td>${x.uyari-x.tutan}</td><td>${x.kacan}</td></tr>`).join("")}</tbody></table></div>
- <p>Model depremlerin nerede ve artçı dönemlerinde ne zaman olacağını geçmiş ortalamadan iyi tahmin ediyor. Ama bölgenin tamamında <b>hangi haftada M5+ olacağını ayırt edemiyor</b>: sıralama puanı ${sayi(S.auc_M5,2)}; yazı tura 0,50, kusursuz tahmin 1 olurdu. Verdiği haftalık olasılıkların ortalaması ise gerçeğe yakın.${S.beklenen<.9*S.gozlenen?` Toplam sayıyı da düşük tahmin ediyor: ${sayi(S.beklenen,0)} M4,5+ deprem bekledi, ${S.gozlenen} oldu. Nedeni, 2023 ve 2025’teki büyük dizilerin başlayacağını bilememesi.`:""}</p>
+ <p>Model depremlerin nerede olacağını ve artçı dönemlerinde zamanını geçmiş ortalamadan iyi tahmin ediyor. Yer ayırmadan, <b>bölgenin tamamında hangi haftada M5+ olacağını ise neredeyse ayırt edemiyor</b>: sıralama puanı 2020–2026’da ${sayi(S.auc_M5,2)}, 2008–2026’da ${ZM&&ZM.test?sayi(ZM.test.bolge.hafta19,2):"–"}; yazı tura 0,50. Model kusursuz olsaydı bile bu puan ${ZM&&ZM.test?sayi(ZM.test.bolge.tavan,2):"–"} dolayında kalırdı, çünkü depremlerin çoğu birbirinden bağımsız başlar. Verdiği haftalık olasılıkların ortalaması ise gerçeğe yakın.${S.beklenen<.9*S.gozlenen?` Toplam sayıyı da düşük tahmin ediyor: ${sayi(S.beklenen,0)} M4,5+ deprem bekledi, ${S.gozlenen} oldu. Nedeni, 2023 ve 2025’teki büyük dizilerin başlayacağını bilememesi.`:""}</p>
  <p class="soluk" style="margin-top:8px">Deprem başına bilgi kazancı, yalnızca geçmiş ortalamayı kullanan haritaya göre: tüm dönem ${kz(S.kazanc_guncel)}; 2023 dizisi dışında ${kz(S.dis_kazanc_guncel)}. 0 fark yok demektir; parantez içi %95 aralık.</p>`}
 </script>
 </body>
