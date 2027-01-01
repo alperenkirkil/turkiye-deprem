@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8.3)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.4)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -160,3 +160,10 @@ Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC
 - Ülke bilgisi: 1990'dan beri son M6+, en büyük deprem ve M6+ sayısı (`ulke_deprem.json`). Kıyıdan en çok 200 km açıktaki deprem en yakın ülkeye yazılır. Türkiye dışında olasılık hesaplanmaz.
 - Yakınlaşınca yalnızca Türkiye ve 40 km açığındaki hücrelerin olasılığı görünür.
 - Magma akışı canlı ölçülmez; manto ve çekirdek ölçekli çizimdir.
+
+## 10 ve 20 yıllık süreler (sürüm 8.4)
+
+- M7+ için bugün 10 yılda yaklaşık %72, 20 yılda %92 (harita alanının tamamı).
+- Geriye dönük sınama: 2003–2017 başlangıçlı, birbirine binen 15 adet 10 yıllık denemede ortalama %75 verildi, hepsinde oldu. 20 yıl için sınama yapılamıyor.
+- `tarihi_sinama.json`: USGS kataloğunda 1904–2026 arasında bölgede 29 adet M6,95+ sığ deprem var. Ayrı 10 yıllık 12 dönemin 11'inde, 20 yıllık 6 dönemin 6'sında M7+ oldu; en uzun ara 14,4 yıl.
+- Model 1990 sonrasına göre ayarlı olduğu için uzun sürelerde M7+ olasılığını düşük veriyor olabilir. Kanıtı az olduğundan yapay bir düzeltme eklenmedi.

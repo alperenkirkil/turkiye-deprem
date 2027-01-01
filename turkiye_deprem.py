@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 8.3
+Türkiye Deprem Olasılık İzleme - sürüm 8.4
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
@@ -1148,7 +1148,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         artci, artci0 = (np.bincount(hucre_no(u[~k], v[~k]), minlength=NX * NY).reshape(NY, NX) for u, v, k in ((x, y, ab), (x0, y0, ab0)))
         orn = {e: [] for e in ESIKLER}
         for c_no, (v, bb) in enumerate(uygun):
-            k = int(np.clip(4e6 / olay, 1000, max(n // 10, 4000)))
+            k = int(np.clip(4e6 / olay, 1000 if gunler < 3000 else 500, max(n // 10, 4000)))
             fo = (bir.faylar([f["ornek"][hi, c_no] for f in durum]) if bir else []) + ek_kirilma(parcalar, gunler)
             ss, _, _, mm, *_ = benzet(model, d, t0, gunler, k, rng, v, bb, fo)
             for e in ESIKLER:
@@ -1258,6 +1258,7 @@ def panel_yaz(sonuc, d):
             "volkan_son": json.loads(dunya_kose.VOLKAN.read_text(encoding="utf-8")) if dunya_kose.VOLKAN.exists() else None,
             "tr_hucre": dunya_kose.turkiye_hucreleri(BU),
             "manyetik_son": pd.read_csv(faktorler.MANYETIK).tarih.iloc[-1],
+            "tarihi": json.loads((KLASOR / "tarihi_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "tarihi_sinama.json").exists() else None,
             "uzun": json.loads((KLASOR / "uzun_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "uzun_sinama.json").exists() else None,
             "dunya": json.loads((KLASOR / "dunya_ogrenimi.json").read_text(encoding="utf-8")) if (KLASOR / "dunya_ogrenimi.json").exists() else None,
             "il_yeri": json.loads(ILLER.read_text(encoding="utf-8")) if ILLER.exists() else [],
