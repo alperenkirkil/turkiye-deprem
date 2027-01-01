@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize_scalar
 
+import gelgit
+
 KLASOR = Path(__file__).resolve().parent
 MANYETIK = KLASOR / "manyetik_ap.csv"
 KP_API = "https://kp.gfz.de/app/json/?start={a}T00:00:00Z&end={b}T23:59:59Z&index=Ap"
@@ -147,7 +149,7 @@ def sina():
     ap = pd.Series(gunluk((pd.to_datetime(k.tarih, utc=True) - EPOK).dt.days, k.ap, np.arange(-60, g1)))
     Z = {"Manyetik etkinlik (son 7 gün)": manyetik_z(gunler),
          "Manyetik fırtına (son 30 günün en yükseği)": st(np.log1p(ap.rolling(30).max().shift(1).to_numpy()[60:][g0:g1])),
-         "Gelgit (yeni ay ve dolunay)": ay_evresi(gunler),
+         "Ay ve Güneş gelgiti (günlük aralık)": gelgit.z_degeri(gunler),
          "Mevsim: mart başı tepe (kar ve yağış yükü)": mevsim(gunler, 60),
          "Mevsim: haziran başı tepe": mevsim(gunler, 151),
          "Gün uzunluğu, yıllık değişim": st(dlod), "Gün uzunluğu, 30 günlük sapma": st(lod30)}

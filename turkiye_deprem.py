@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 8.5
+Türkiye Deprem Olasılık İzleme - sürüm 8.6
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
@@ -33,6 +33,8 @@ from scipy.stats import invgauss, norm
 
 import canli
 import faktorler
+import fay_kaynak
+import gelgit
 import gerilim
 import birlesik
 import dunya_kose
@@ -238,7 +240,7 @@ def guncelle():
     hata = []
     durum = json.loads(KAYNAK.read_text(encoding="utf-8")) if KAYNAK.exists() else {}
     for ad, is_ in (("USGS", usgs_guncelle), ("AFAD/Kandilli", canli_guncelle), ("Manyetik", faktorler.manyetik_guncelle),
-                    ("EMSC", emsc_guncelle), ("Dünya", dunya_guncelle), ("Volkan", dunya_kose.volkan_guncelle)):
+                    ("EMSC", emsc_guncelle), ("Dünya", dunya_guncelle), ("Volkan", dunya_kose.volkan_guncelle), ("Fay", fay_kaynak.denetle)):
         simdi = datetime.now(timezone.utc).isoformat()
         try:
             is_()
@@ -248,7 +250,7 @@ def guncelle():
             durum[ad] = dict(durum.get(ad, {}), tamam=False, deneme=simdi)
             print(f"{ad} alınamadı: {h}")
     KAYNAK.write_text(json.dumps(durum, ensure_ascii=False), encoding="utf-8")
-    if len(hata) == 6:
+    if len(set(hata) - {"Fay"}) == 6:
         raise OSError("hiçbir kaynağa ulaşılamadı")
 
 
@@ -1209,6 +1211,11 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         print(f"Manyetik katman hesaplanamadı: {h}")
         my = None
     sonuc["manyetik"] = my
+    try:
+        sonuc["gelgit"] = gelgit.bugun(t0, UFUKLAR)
+    except Exception as h:
+        print(f"Gelgit hesaplanamadı: {h}")
+        sonuc["gelgit"] = None
     for f in sonuc["faylar"]:      # kabaca biriken gerilim: geçen süre x yıllık birikim + komşu yükü
         f["yillik_bar"] = GERILIM_DUSUMU / math.sqrt(f["T"][0] * f["T"][1])
         f["birikim"] = None if f["gecen"] is None else max(f["gecen"] * f["yillik_bar"] + f["yuk"], 0.0)
@@ -1256,6 +1263,7 @@ def panel_yaz(sonuc, d):
             "ulke": {k: [o["n6"], o.get("son6", [])[:6] or None, o["enb"][:6], o["son5"][:6]] for k, o in json.loads(dunya_kose.TABLO.read_text(encoding="utf-8"))["ulke"].items()}
             if dunya_kose.TABLO.exists() else {},
             "volkan_son": json.loads(dunya_kose.VOLKAN.read_text(encoding="utf-8")) if dunya_kose.VOLKAN.exists() else None,
+            "fay_kaynak": json.loads(fay_kaynak.DURUM.read_text(encoding="utf-8")) if fay_kaynak.DURUM.exists() else None,
             "tr_hucre": dunya_kose.turkiye_hucreleri(BU),
             "manyetik_son": pd.read_csv(faktorler.MANYETIK).tarih.iloc[-1],
             "tarihi": json.loads((KLASOR / "tarihi_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "tarihi_sinama.json").exists() else None,
@@ -1280,6 +1288,7 @@ def panel_yaz(sonuc, d):
     f_ = dict({q: b_.get(q) for q in ("b", "b_std", "mu_yil", "K", "alfa", "c_gun", "p", "D_km2", "q", "kucuk_kat", "kucuk_orani")}, uretim=sonuc["uretim"],
               pay_kucuk=100 * b_["paylar"].get("kucuk", 0), pay_gnss=100 * b_["paylar"].get("gnss", 0), q_bir=sonuc["birlikte"]["q"],
               mn_beta=my_.get("beta"), mn_se=my_.get("se"), mn_kat=my_.get("carpan"), mg_beta=mg_.get("beta"), mg_se=mg_.get("se"),
+              gl_beta=(sonuc.get("gelgit") or {}).get("beta"), gl_se=(sonuc.get("gelgit") or {}).get("se"), gl_kat=((sonuc.get("gelgit") or {}).get("carpan") or {}).get("7"),
               kazanc=si_.get("kazanc_guncel"), brier=si_.get("brier"), brier0=si_.get("brier_sabit_oran"))
     (SITE / "yontem.html").write_text((KLASOR / "yontem_sablon.html").read_text(encoding="utf-8").replace(
         "/*VERI*/null", json.dumps(f_, default=float)), encoding="utf-8")

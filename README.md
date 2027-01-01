@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8.5)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.6)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -84,7 +84,9 @@ MTA Diri Fay Haritası (2026) kullanılmaz: yazılı izin olmadan çoğaltılmas
 7. **M7+ sonrası:** İlk 7 günün artçı üretkenliği 2 kat alınır. Çarpan 2020 öncesi dünya depremlerinden öğrenildi, 2020 sonrası dünya depremlerinde sınandı.
 8. **Listede olmayan faylar:** EFSM20'de en büyük depremi M6,7+ olan 103 fay. Hız = 0,5 x moment hızı / en büyük depremin momenti; 0,5 bir varsayımdır.
 9. **Sıra etkisi:** Parça i kırılırsa komşu j'nin 5 yıllık olasılığının nasıl değiştiği, Coulomb gerilimiyle.
-10. **Ek etkenler (sayfada açık gelir, düğmeyle kapatılır; karne ve kayıtlar etkensiz tutulur):** manyetik etkinlik ve magma göstergesi (`magma.py`). Magma akışını günlük ölçen ağ olmadığı için gösterge, 14 genç volkanın 40 km çevresinde son 30 gündeki M3+ deprem artışıdır.
+10. **Açık fay kaynakları (`fay_kaynak.py`):** GEM ve EFSM20 günde bir denetlenir. GEM değişirse haritadaki çizgiler yenilenir; EFSM20 değişirse yalnız haber verilir, sınanmadan hesaba girmez.
+11. **Ay gelgiti (`gelgit.py`):** Ay ve Güneş konumundan günlük gelgit aralığı; hız exp(0,018 z) ile çarpılır (±0,010). Türkiye (1.304 deprem) ve dünya (8.652 bağımsız sığ M5,5+) birlikte öğrenildi. 2020–2026 Türkiye katkısı 0,0008 (%95 aralık -0,0007–0,0018); dünyada M6+ için işaret ters. Kanıtlanmış değil. Öğrenme: `gelgit_ogren.py`.
+12. **Ek etkenler (sayfada açık gelir, düğmeyle kapatılır; karne ve kayıtlar etkensiz tutulur):** manyetik etkinlik ve magma göstergesi (`magma.py`). Magma akışını günlük ölçen ağ olmadığı için gösterge, 14 genç volkanın 40 km çevresinde son 30 gündeki M3+ deprem artışıdır.
    Magma göstergesinin 2020–2026 katkısı +0,05 (%95 aralık -0,01–0,16); 2025 Santorini dönemi çıkarılınca +0,01. İkisi de kanıtlanmış değil; manyetik katsayı sıfırdan ayırt edilemiyor.
 
 Bütün formüller: `site/yontem.html`.
