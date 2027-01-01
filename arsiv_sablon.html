@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geçmiş deprem tahminleri</title>
+<meta name="description" content="2003'ten bugüne her hafta için o günkü deprem olasılıkları ve ardından gerçekten olan depremler.">
+<meta property="og:title" content="Geçmiş deprem tahminleri">
+<meta property="og:description" content="2003'ten bugüne her hafta için o günkü deprem olasılıkları ve ardından gerçekten olan depremler.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6e63'/%3E%3Cpath d='M3 17h6l3-9 5 17 4-12 2 4h6' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--zemin:#f6f7f6;--kart:#fff;--yazi:#1b2422;--soluk:#5b6764;--cizgi:#d9dfdc;--vurgu:#0b6e63;--kirmizi:#a3341f;--bas:20,92,120}
+@media (prefers-color-scheme:dark){:root{--zemin:#121817;--kart:#1b2322;--yazi:#e8eeec;--soluk:#a2afab;--cizgi:#33403d;--vurgu:#62c9ba;--kirmizi:#ff8d73;--bas:110,200,232}}
+*{box-sizing:border-box}body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:auto;padding:28px 16px 48px}h1{font-size:1.65rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}h2{font-size:1.15rem;margin:32px 0 8px}
+p{margin:0 0 10px;max-width:72ch}.soluk{color:var(--soluk);font-size:.9rem}a{color:var(--vurgu)}
+nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 12px}nav a{padding:8px 0}
+.sec{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+button,input,select{font:inherit;min-height:44px;padding:6px 14px;border:1px solid var(--cizgi);background:var(--kart);color:var(--yazi);border-radius:8px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button[aria-pressed=true]{background:var(--vurgu);border-color:var(--vurgu);color:var(--zemin);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--vurgu);outline-offset:2px}
+select{max-width:100%}input[type=range]{width:100%;padding:0;accent-color:var(--vurgu);border:0;background:none}
+.tablo{overflow-x:auto}svg{display:block;width:100%;height:auto;background:var(--kart);border:1px solid var(--cizgi);border-radius:8px}#harita{min-width:680px}#zaman{min-width:680px;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.95rem}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--cizgi);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{white-space:normal;vertical-align:bottom;color:var(--soluk);font-weight:600}
+#ozet{font-size:1.1rem}.lej{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px}.lej span{display:inline-flex;gap:6px;align-items:center}
+.serit{width:130px;height:12px;border-radius:3px;border:1px solid var(--cizgi);background:linear-gradient(90deg,rgba(var(--bas),0),rgba(var(--bas),.9))}
+</style>
+</head>
+<body>
+<main>
+<nav id="geri" hidden aria-label="Sayfalar"><a href="./">← Güncel olasılıklar ve harita</a><a href="tahmin-karnesi.html">Tahmin karnesi</a></nav>
+<h1>Geçmiş deprem tahminleri</h1>
+<p>Bir tarih seçin: harita, o gün verilen 7 günlük olasılığı ve sonraki 7 günde gerçekten olan depremleri gösterir.</p>
+<p class="soluk" id="aciklama"></p>
+<div class="sec"><button id="g1" aria-label="Önceki tahmin">← Önceki</button><input type="date" id="tarih" aria-label="Tarih"><button id="i1" aria-label="Sonraki tahmin">Sonraki →</button><button id="sonuncu">En yeni</button>
+<label for="onemli">Önemli depremler</label><select id="onemli"></select></div>
+<input type="range" id="kaydir" min="0" aria-label="Zaman kaydırıcısı">
+<div class="sec" role="group" aria-label="Büyüklük"><button data-m="5" aria-pressed="true">M5 ve üstü</button><button data-m="6" aria-pressed="false">M6 ve üstü</button></div>
+<p id="ozet" aria-live="polite"></p>
+<div class="tablo"><svg id="harita" role="img" aria-label="Seçilen haftanın olasılık haritası ve gerçekleşen depremler"></svg></div>
+<p class="soluk lej"><span><i class="serit"></i><b id="olcek" style="font-weight:400"></b></span><span><svg viewBox="0 0 16 16" style="width:16px;border:0;background:none"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--kirmizi)" stroke-width="2.2"/></svg>Sonraki 7 günde olan M4,5+ deprem</span></p>
+<p class="soluk" id="bilgi" aria-live="polite">Olasılığını görmek için bir kareye dokunun.</p>
+<div class="tablo"><table id="liste"></table></div>
+<h2 id="zb"></h2>
+<div class="tablo"><svg id="zaman" viewBox="0 0 1000 230" role="img" aria-labelledby="zb"></svg></div>
+<p class="soluk" style="margin-top:8px">Çizgi her hafta verilen olasılıktır, kırmızı noktalar o büyüklükte deprem olan haftalardır. Bir haftaya gitmek için çizgiye dokunun. Olasılık çoğunlukla deprem olduktan sonra, artçılar sürerken yükselir.</p>
+</main>
+<script>
+const V=/*VERI*/null,$=i=>document.getElementById(i),NS="http://www.w3.org/2000/svg",GUN=864e5,E0=Date.UTC(1990,0,1);
+const sayi=(v,n)=>v.toLocaleString("tr-TR",{maximumFractionDigits:n,minimumFractionDigits:n});
+const yuz=p=>p==null?"–":p>=.995?"%99’dan çok":p<.0001?"%0,01’den az":"%"+sayi(p*100,p<.01?2:p<.1?1:0);
+const gunYaz=t=>new Date(E0+t*GUN).toLocaleDateString("tr-TR",{dateStyle:"long",timeZone:"Europe/Istanbul"}),anYaz=t=>new Date(E0+t*GUN).toLocaleString("tr-TR",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Istanbul"});
+const t0=(Date.parse(V.ilk+"T00:00:00Z")-E0)/GUN;
+const K=V.p5.map((p,i)=>({t:t0+i*V.adim,p5:p,p6:V.p6[i],k5:V.kare5[i],k6:V.kare6[i]})).concat(V.canli.map(c=>({t:c.t,p5:c.p5,p6:c.p6,k5:c.kare5,k6:c.kare6,canli:1})));
+if(location.protocol.startsWith("http")&&window===window.top)$("geri").hidden=false;
+$("aciklama").textContent=`${V.p5.length.toLocaleString("tr-TR")} hafta geriye dönüktür: bugünkü program, her hafta yalnızca o güne kadarki depremlerle çalıştırıldı. ${V.canli.length} günlük kayıt ise deprem olmadan önce donduruldu ve değiştirilemez; canlı kayıt her gün büyür.`;
+const H=V.harita,[b0,b1]=H.boylam,[e0,e1]=H.enlem,k=1000/(b1-b0),ky=k/Math.cos((e0+e1)/2*Math.PI/180),svg=$("harita");svg.setAttribute("viewBox",`0 0 1000 ${(e1-e0)*ky}`);
+const px=b=>(b-b0)*k,py=e=>(e1-e)*ky,ek=(t,o,y=svg)=>{const e=document.createElementNS(NS,t);for(const q in o)e.setAttribute(q,o[q]);y.appendChild(e);return e},yol=l=>l.map((p,i)=>(i?"L":"M")+px(p[0]).toFixed(1)+" "+py(p[1]).toFixed(1)).join("");
+const kareler=ek("g",{});ek("path",{d:H.iller.map(yol).join(""),fill:"none",stroke:"var(--cizgi)","stroke-width":.8,"pointer-events":"none"});ek("path",{d:H.sinir.map(yol).join(""),fill:"none",stroke:"var(--soluk)","stroke-width":1.3,"pointer-events":"none"});
+const noktalar=ek("g",{"pointer-events":"none"}),[kb,ke]=V.kare,NX=Math.round((b1-b0)/kb);
+let no=K.length-1,bm=5;
+function goster(i){no=Math.max(0,Math.min(K.length-1,i));const q=K[no],kt=bm===5?1e4:1e5,A=(bm===5?q.k5:q.k6).map(v=>v/kt),enb=Math.max(...A,1e-6),son=q.t+7,simdi=(Date.parse(V.uretim)-E0)/GUN;
+ const D=V.depremler.filter(d=>d[0]>q.t&&d[0]<=son).sort((a,b)=>b[3]-a[3]),B=D.filter(d=>d[3]>=bm);
+ kareler.replaceChildren();noktalar.replaceChildren();
+ A.forEach((v,j)=>{const x=b0+(j%NX)*kb,y=e0+Math.floor(j/NX)*ke,r=ek("rect",{x:px(x),y:py(y+ke),width:kb*k,height:ke*ky,fill:`rgba(var(--bas),${(.9*Math.sqrt(v/enb)).toFixed(3)})`,stroke:"var(--cizgi)","stroke-width":.5},kareler);
+  r.onclick=r.onmouseenter=()=>{$("bilgi").textContent=`${sayi(y,1)}–${sayi(y+ke,1)}° K, ${sayi(x,1)}–${sayi(x+kb,1)}° D karesinde 7 günlük M${bm}+ olasılığı ${yuz(v)}.`}});
+ [...D].reverse().forEach(d=>ek("circle",{cx:px(d[1]),cy:py(d[2]),r:5+5*(d[3]-4.5),fill:"none",stroke:"var(--kirmizi)","stroke-width":2.4},noktalar));
+ const kare=d=>Math.floor((d[2]-e0)/ke)*NX+Math.floor((d[1]-b0)/kb),p=bm===5?q.p5:q.p6;
+ $("ozet").innerHTML=`<b>${gunYaz(q.t)}</b> (${q.canli?"canlı kayıt":"geriye dönük"}): sonraki 7 gün için bölgede M${bm}+ olasılığı <b>${p==null?"kaydedilmemiş":yuz(p)}</b>. `+(B.length?`Sonuç: <b>${B.length} adet M${bm}+ deprem oldu</b>, en büyüğü M${sayi(B[0][3],1)}. O karede verilen olasılık ${yuz(A[kare(B[0])])} idi.`:simdi<son?`Süre ${gunYaz(son)} tarihinde dolacak; şimdiye kadar M${bm}+ deprem olmadı.`:`Sonuç: M${bm}+ deprem olmadı.`);
+ $("olcek").textContent=`0 – ${yuz(enb)} (kare yaklaşık 130 × 110 km)`;
+ $("liste").innerHTML=D.length?`<thead><tr><th>Sonraki 7 günde olan M4,5+ depremler</th><th>Büyüklük</th><th>Enlem, boylam</th><th>Karesine verilen M${bm}+ olasılığı</th></tr></thead><tbody>${D.slice(0,15).map(d=>`<tr><td>${anYaz(d[0])}</td><td>${sayi(d[3],1)}</td><td>${sayi(d[2],2)}, ${sayi(d[1],2)}</td><td>${yuz(A[kare(d)])}</td></tr>`).join("")}</tbody>${D.length>15?`<tfoot><tr><td colspan="4" class="soluk">ve ${D.length-15} deprem daha</td></tr></tfoot>`:""}`:`<tbody><tr><td class="soluk">Bu 7 günde M4,5+ deprem ${simdi<son?"henüz yok":"olmadı"}.</td></tr></tbody>`;
+ $("tarih").value=new Date(E0+q.t*GUN).toISOString().slice(0,10);$("kaydir").value=no;$("g1").disabled=!no;$("i1").disabled=$("sonuncu").disabled=no===K.length-1;imlec()}
+const Z=$("zaman"),ts=K[K.length-1].t+7,X=t=>50+(t-t0)/(ts-t0)*940;let im;
+function zaman(){const P=K.map(q=>(bm===5?q.p5:q.p6)??null),enb=Math.max(...P),Y=p=>200-180*Math.sqrt(p/enb);Z.replaceChildren();
+ $("zb").textContent=`Haftalık M${bm}+ olasılığı, 2003’ten bugüne`;
+ (bm===5?[.05,.2,.5,1]:[.01,.05,.2,.5]).filter(p=>p<=enb*1.02).forEach(p=>{ek("path",{d:`M50 ${Y(p)}H990`,stroke:"var(--cizgi)"},Z);ek("text",{x:44,y:Y(p)+5,"text-anchor":"end","font-size":14,fill:"var(--soluk)"},Z).textContent="%"+sayi(p*100,0)});
+ for(let y=2005;y<=new Date(V.uretim).getUTCFullYear();y+=5)ek("text",{x:X((Date.UTC(y,0,1)-E0)/GUN),y:222,"text-anchor":"middle","font-size":14,fill:"var(--soluk)"},Z).textContent=y;
+ ek("path",{d:K.map((q,i)=>P[i]==null?"":(i?"L":"M")+X(q.t).toFixed(1)+" "+Y(P[i]).toFixed(1)).join(""),fill:"none",stroke:"var(--vurgu)","stroke-width":1.4},Z);
+ K.forEach((q,i)=>{if(P[i]!=null&&!q.canli&&V.depremler.some(d=>d[3]>=bm&&d[0]>q.t&&d[0]<=q.t+7))ek("circle",{cx:X(q.t),cy:Y(P[i]),r:bm===5?2.6:4,fill:"var(--kirmizi)"},Z)});
+ im=ek("path",{d:"",stroke:"var(--yazi)","stroke-width":1.5},Z);imlec()}
+function imlec(){if(im)im.setAttribute("d",`M${X(K[no].t)} 10V204`)}
+const yakin=t=>{let b=0;K.forEach((q,i)=>{if(q.t<=t+1e-6)b=i});return b};
+Z.onclick=e=>{const r=Z.getBoundingClientRect();goster(yakin(t0+((e.clientX-r.left)/r.width*1000-50)/940*(ts-t0)))};
+$("kaydir").max=K.length-1;$("kaydir").oninput=e=>goster(+e.target.value);$("g1").onclick=()=>goster(no-1);$("i1").onclick=()=>goster(no+1);$("sonuncu").onclick=()=>goster(K.length-1);
+$("tarih").min=V.ilk;$("tarih").max=V.uretim.slice(0,10);$("tarih").onchange=e=>{if(e.target.value)goster(yakin((Date.parse(e.target.value+"T23:59:59Z")-E0)/GUN))};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{bm=+b.dataset.m;document.querySelectorAll("[data-m]").forEach(q=>q.setAttribute("aria-pressed",q===b));zaman();goster(no)});
+{const B=V.depremler.filter(d=>d[3]>=6.3).sort((a,b)=>b[0]-a[0]);$("onemli").innerHTML='<option value="">seçin</option>'+B.map(d=>`<option value="${d[0]}">M${sayi(d[3],1)} · ${gunYaz(d[0])}</option>`).join("");$("onemli").onchange=e=>{if(e.target.value)goster(yakin(+e.target.value-1e-4))}}
+zaman();goster(no);
+</script>
+</body>
+</html>

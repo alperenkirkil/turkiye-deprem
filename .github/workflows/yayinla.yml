@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pages: write
   id-token: write
@@ -49,10 +50,23 @@ jobs:
       - name: Siteyi hazırla
         run: |
           mkdir -p yayin
-          sed 's#site/tahmin-karnesi.html#tahmin-karnesi.html#g' panel.html > yayin/index.html
-          cp site/tahmin-karnesi.html site/karne.json yayin/
+          sed 's#site/\(tahmin-karnesi\|gecmis\).html#\1.html#g' panel.html > yayin/index.html
+          cp site/tahmin-karnesi.html site/gecmis.html site/karne.json yayin/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: yayin
       - id: pages
         uses: actions/deploy-pages@v4
+      - name: Nöbetçi çalışmıyorsa başlat
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          n=0
+          for d in waiting queued in_progress pending requested; do
+            n=$((n + $(gh run list --workflow nobetci.yml --status $d --limit 5 --json databaseId --jq length)))
+          done
+          echo "etkin nöbetçi: $n"
+          if [ "$n" -eq 0 ]; then gh workflow run nobetci.yml; fi

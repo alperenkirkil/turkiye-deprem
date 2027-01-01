@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 6)
+# Türkiye Deprem Olasılık İzleme (sürüm 7)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -33,6 +33,7 @@ Bilgisayarınızın açık kalması gerekmez. `.github/workflows/yayinla.yml` ya
 4. **Actions** sekmesinde çalışmanın bitmesini bekleyin. Site adresi: `https://KULLANICI.github.io/DEPO/`; karne: `.../tahmin-karnesi.html`.
 
 - Telefona bildirim için: **Settings > Secrets and variables > Actions > New repository secret**, ad `BILDIRIM`, değer `https://ntfy.sh/zor-bir-ad`. Aynı adı ntfy uygulamasında izleyin.
+- Yedek zamanlayıcı: **Settings > Environments** altında `bekleme` ortamı ve 30 dakikalık *Wait timer* gerekir. `nobetci.yml` her 30 dakikada siteyi günceller ve kendini yeniden başlatır.
 - Depo herkese açık olduğu için kod ve veriler de görünür. Parola ya da gizli bildirim adresi koymayın.
 - Günün dondurulan tahmini depoya kaydedilir; kaydın tarihi GitHub'da da görünür.
 - Bilgisayarınızda ayrıca `surekli` çalıştırmayın; iki ayrı günlük kayıt oluşur.
@@ -50,6 +51,13 @@ Bilgisayarınızın açık kalması gerekmez. `.github/workflows/yayinla.yml` ya
 AFAD'ın küçük depremleri `afad_arsiv.csv` dosyasında birikir. Model bunları henüz kullanmaz; yeterince veri birikince daha düşük büyüklüklerle eğitim denenebilir.
 AFAD ve USGS büyüklükleri aynı ölçek değildir; geçici kayıtlar bu yüzden kısa süre tutulur.
 
+Sabit veriler: `kucuk_depremler.csv` (EMSC, M3,5+, 2004–2026), `efsm20.json` (Basili vd. 2022, INGV, doi:10.13127/efsm20, CC BY 4.0).
+MTA Diri Fay Haritası (2026) kullanılmaz: yazılı izin olmadan çoğaltılması, değiştirilmesi ve yayımlanması yasaktır.
+
+## Geçmiş tahminler sayfası
+
+`site/gecmis.html`: 2003'ten beri haftalık geriye dönük tahminler (`arsiv_gecmis.json`, `sina` komutuyla yenilenir) ve `gunluk/` klasöründeki canlı kayıtlar; yanında gerçekten olan depremler.
+
 ## Tahmin karnesi
 
 - Her günün ilk hesabı `gunluk/` klasöründe dondurulur; `kayit_defteri.csv` dosyasındaki özet zinciri sonradan değişikliği ele verir.
@@ -61,13 +69,16 @@ AFAD ve USGS büyüklükleri aynı ölçek değildir; geçici kayıtlar bu yüzd
 
 1. **Katalog:** USGS, M4,5+, 1990'dan bugüne, derinliği 60 km'ye kadar.
 2. **ETAS:** Her deprem yenilerini tetikler; üstüne arka plan eklenir.
-3. **GNSS:** Nevada Geodetic Laboratory (MIDAS) istasyon hızlarından gerinim haritası. Arka plana hangi oranda katılacağını veri belirler (bugün %5).
+3. **Küçük depremler:** EMSC'nin M3,5+ kayıtlarından yer yoğunluğu. Arka planın yaklaşık %73'ü; 2020–2026 testinde açık katkı sağlayan tek veri (+0,14, %95 aralık 0,06–0,25).
+   **GNSS:** Nevada Geodetic Laboratory (MIDAS) istasyon hızlarından gerinim haritası. Arka plana hangi oranda katılacağını veri belirler (küçük depremler eklendikten sonra %0).
 4. **Fay parçaları:** 23 parça; son kırılma ve tekrar aralığından BPT modeliyle kırılma olasılığı.
 5. **Gerilim aktarımı (`gerilim.py`):** Komşu kırılmaların Coulomb gerilimi fayın "saatini" ileri ya da geri alır. İki kırılma arası birikim 30 bar varsayılır.
 
 6. **Birlikte kırılma (`birlesik.py`):** Kırık, komşu parçaya onun doluluğuyla orantılı bir olasılıkla geçer; oran listedeki geçmiş depremlerden kestirilir (bugün %32).
    Parçaların toplam kırılma olasılığı değişmez. Sınama: 2023 üçlüsü için M7,7 (gerçek 7,8), 1939 için M7,8.
 7. **M7+ sonrası:** İlk 7 günün artçı üretkenliği 2 kat alınır. Çarpan 2020 öncesi dünya depremlerinden öğrenildi, 2020 sonrası dünya depremlerinde sınandı.
+8. **Listede olmayan faylar:** EFSM20'de en büyük depremi M6,7+ olan 103 fay. Hız = 0,5 x moment hızı / en büyük depremin momenti; 0,5 bir varsayımdır.
+9. **Sıra etkisi:** Parça i kırılırsa komşu j'nin 5 yıllık olasılığının nasıl değiştiği, Coulomb gerilimiyle.
 
 Yeni bir M6,5+ depremde kırılan yüzey, merkez üssüne en yakın parça ve büyüklüğün gerektirdiği uzunlukla **otomatik tahmin edilir**;
 panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olabilir (2023 M7,8'de otomatik tahmin Erkenek'i kaçırıyor).
@@ -85,8 +96,9 @@ panelde "geçici" yazar. Büyük depremlerde gerçek kırık çok daha uzun olab
   Yani haftalık tahmini iyileştirdikleri gösterilemedi. Asıl kazanç artçı modelinden geliyor.
 - Testte fay parametreleri bugünkü yayınlardan alındı; bu, fay modülüne hafif bir avantaj sağlar.
 
-- Uzun süreli tahmin (`uzun_sinama.json`, 2003–2026): 1 yıllık M6+ için ortalama %46 verildi, yılların %46'sında oldu. Hangi yılın hareketli geçeceğini ayırt edemiyor.
-- 5 yıllık M7+ için ortalama %30 verildi, birbirine binen 20 denemenin %60'ında oldu; örnek az.
+- Uzun süreli tahmin (`uzun_sinama.json`, 2003–2026): 1 yıllık M6+ için ortalama %51 verildi, yılların %46'sında oldu; M7+ için %11 verildi, %12,5'inde oldu. Hangi yılın hareketli geçeceğini ayırt edemiyor.
+- 5 yıllık M7+ için ortalama %45 verildi, birbirine binen 20 denemenin %60'ında oldu; örnek az.
+- Veri testleri: `veri_testi.json`.
 
 ## Dünya testi (`dunya.py`)
 

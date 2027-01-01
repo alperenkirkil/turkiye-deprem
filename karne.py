@@ -47,13 +47,13 @@ def kare_sinir(k, td):
     return [b, e, b + KX_ * td.HUCRE, e + KY_ * td.HUCRE]
 
 
-def dondur(simdi, kare5, kare6, uzun5, beklenen_gun, manyetik_carpan):
+def dondur(simdi, bolge, kare5, kare6, uzun5, beklenen_gun, manyetik_carpan):
     """Günün ilk tahminini değiştirilemez biçimde kaydeder. Aynı gün ikinci kez çağrılırsa dokunmaz."""
     GUNLUK.mkdir(exist_ok=True)
     yol = GUNLUK / f"{simdi:%Y-%m-%d}.json"
     if yol.exists():
         return False
-    metin = json.dumps(dict(uretim=simdi.isoformat(), sure_gun=SURE, uyari_esigi=UYARI, kare_M5=np.round(kare5, 6).tolist(),
+    metin = json.dumps(dict(uretim=simdi.isoformat(), sure_gun=SURE, uyari_esigi=UYARI, bolge_7gun={k: round(v, 6) for k, v in bolge.items()}, kare_M5=np.round(kare5, 6).tolist(),
                             kare_M6=np.round(kare6, 7).tolist(), uzun_donem_M5=np.round(uzun5, 6).tolist(),
                             beklenen_M45_1gun=round(float(beklenen_gun), 5), manyetik_carpan=None if manyetik_carpan is None else round(float(manyetik_carpan), 4)))
     yol.write_text(metin, encoding="utf-8")
@@ -130,22 +130,33 @@ def esle(d, t_simdi, td):
     return sonuc
 
 
-def gecmis(td, ilk="2020-01-01", n=100_000, tohum=9):
-    """2020'den bugüne aynı karneyi geriye dönük çıkarır: her hafta yalnızca geçmiş veriyle."""
+def gecmis(td, ilk="2003-01-01", karne_ilk="2020-01-01", n=100_000, tohum=9):
+    """
+    Haftalık tahminleri geriye dönük çıkarır: her hafta yalnızca geçmiş veriyle. Karne 2020'den, arşiv sayfası 2003'ten başlar.
+    Dönen: karne özeti, arşiv (hafta başları, bölge ve kare olasılıkları), kare olasılıkları, gerçekleşenler.
+    """
+    arsiv = dict(ilk=ilk, adim=SURE, p5=[], p6=[], kare5=[], kare6=[])
     d = td.katalog_oku()
-    son, rng, ger, parcalar = td.gun(td.veri_sonu()), np.random.default_rng(tohum), td.gerinim_haritasi(2023.1), td.fay_oku()
+    son, rng, parcalar = td.gun(td.veri_sonu()), np.random.default_rng(tohum), td.fay_oku()
     t0, yil, model, dep, P, O = td.gun(ilk), None, None, [], [], []
     while t0 + SURE <= son:
         tarih = td.EPOK + pd.Timedelta(days=t0)
         if tarih.year != yil:
             yil = tarih.year
-            model = td.egit(d, t0, belirsizlik=False, gerinim=ger, tur=4 if model is None else 2,
+            model = td.egit(d, t0, belirsizlik=False, gerinim=td.arka_katmanlar(t0, 2023.1), tur=4 if model is None else 2,
                             ilk_teta=None if model is None else model.teta)
             uzun = uzun_donem(d, t0, td)
         fd = td.fay_durumu(parcalar, t0, (SURE,), rng, 2000)
-        fay = td.birlesik_kur(fd, parcalar, 0, 1990 + t0 / 365.2425).faylar([f["p"][0] for f in fd])
+        fay = td.birlesik_kur(fd, parcalar, 0, 1990 + t0 / 365.2425).faylar([f["p"][0] for f in fd]) + td.ek_kirilma(parcalar, SURE)
         s, x, y, m, *_ = td.benzet(model, d, t0, SURE, n, rng, faylar=fay)
-        p = kare_olasilik(s, x, y, m >= 4.95, n, td)
+        p, p6 = (kare_olasilik(s, x, y, m >= e, n, td) for e in (4.95, 5.95))
+        arsiv["p5"].append(round(td.en_az_bir(s[m >= 4.95], n), 4))
+        arsiv["p6"].append(round(td.en_az_bir(s[m >= 5.95], n), 5))
+        arsiv["kare5"].append(np.round(p * 1e4).astype(int).tolist())        # on binde
+        arsiv["kare6"].append(np.round(p6 * 1e5).astype(int).tolist())       # yüz binde
+        if t0 < td.gun(karne_ilk):
+            t0 += SURE
+            continue
         h = d[(d.t >= t0) & (d.t < t0 + SURE) & (d.m >= 5)]
         k = kare_no(h.x.to_numpy(), h.y.to_numpy(), td)
         P.append(p)
@@ -161,4 +172,4 @@ def gecmis(td, ilk="2020-01-01", n=100_000, tohum=9):
         q = [e["p"] >= esik for e in dep]
         tablo.append(dict(esik=esik, uyari=int(u.sum()), tutan=int((u & O).sum()), deprem=len(dep), yakalanan=int(sum(q)),
                           alan=float(u.mean())))
-    return dict(ilk=ilk, son=(td.EPOK + pd.Timedelta(days=son)).date().isoformat(), hafta=len(P), depremler=dep, tablo=tablo), P, O
+    return dict(ilk=karne_ilk, son=(td.EPOK + pd.Timedelta(days=son)).date().isoformat(), hafta=len(P), depremler=dep, tablo=tablo), arsiv, P, O

@@ -28,7 +28,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
-from scipy.stats import invgauss
+from scipy.spatial import cKDTree
+from scipy.stats import invgauss, norm
 
 import canli
 import faktorler
@@ -46,10 +47,17 @@ KAYIT = KLASOR / "tahmin_kaydi.csv"
 GNSS = KLASOR / "gnss.csv"
 ILLER = KLASOR / "iller.json"
 SON = KLASOR / "son_depremler.json"
+KUCUK = KLASOR / "kucuk_depremler.csv"     # EMSC M3,5+: t (1990-01-01'den gün), enlem, boylam, m
+EFSM = KLASOR / "efsm20.json"               # Avrupa Fay Kaynak Modeli 2020
+KATMANLAR = ("gnss", "kucuk")
+EK_FAY = True
+EFSM_PAY = 0.5                              # EFSM20 moment hızının büyük kırılmalarla boşalan payı (varsayım)
 INSAR = KLASOR / "insar_gerinim.csv"     # isteğe bağlı: enlem,boylam,gerinim (nanogerinim/yıl)
 SITE = KLASOR / "site"
 KARNE_SABLON = KLASOR / "karne_sablon.html"
 PANEL = KLASOR / "panel.html"
+ARSIV = KLASOR / "arsiv_gecmis.json"
+ARSIV_SABLON = KLASOR / "arsiv_sablon.html"
 BILDIRIM = KLASOR / "bildirim_durumu.json"
 SABLON = KLASOR / "panel_sablon.html"
 
@@ -278,6 +286,41 @@ def gerinim_haritasi(son_yil=None, komsu=8, en_az=40.0):
     return harita
 
 
+def kucuk_harita(t0, komsu=5, en_az=10.0):
+    """EMSC'nin M3,5+ depremlerinden (2004'ten t0'a) yer yoğunluğu. Kümelenmeler, aynı ay ve 30 km içindeki sayıya bölünerek bastırılır."""
+    if not KUCUK.exists():
+        return None
+    q = pd.read_csv(KUCUK)
+    q = q[(q.t < t0) & q.enlem.between(*ENLEM) & q.boylam.between(*BOYLAM)]
+    if len(q) < 300:                                           # EMSC kaydı 2004'te başlar
+        return None
+    x, y = ((q.boylam - LON0) * KX).to_numpy(), ((q.enlem - LAT0) * KY).to_numpy()
+    A = cKDTree(np.c_[x, y, q.t.to_numpy()])                   # 30 km ve 30 gün aynı ölçekte
+    w = 1 / np.array([len(k) for k in A.query_ball_point(A.data, 30)])
+    h = np.maximum(cKDTree(np.c_[x, y]).query(np.c_[x, y], komsu + 1)[0][:, -1], en_az)
+    cx, cy = X0 + (np.arange(NX) + 0.5) * HUCRE * KX, Y0 + (np.arange(NY) + 0.5) * HUCRE * KY
+    return (np.exp(-(cy[:, None] - y) ** 2 / (2 * h ** 2)) * w / h ** 2) @ np.exp(-(cx[:, None] - x) ** 2 / (2 * h ** 2)).T
+
+
+def efsm_harita(yumusat=10.0):
+    """EFSM20 faylarının yıllık moment hızı, fay izleri boyunca dağıtılmış ve 10 km yumuşatılmış."""
+    if not EFSM.exists():
+        return None
+    top = np.zeros((NY, NX))
+    cx, cy = X0 + (np.arange(NX) + 0.5) * HUCRE * KX, Y0 + (np.arange(NY) + 0.5) * HUCRE * KY
+    for f in json.loads(EFSM.read_text(encoding="utf-8"))["faylar"]:
+        x, y = cizgi_noktalari(f["cizgi"], (np.arange(60) + 0.5) / 60)
+        s2 = 2 * (yumusat ** 2 + (HUCRE * KY) ** 2 / 12)
+        top += 10 ** (f["moment"] - 17) * np.exp(-(cy[:, None] - y) ** 2 / s2) @ np.exp(-(cx[:, None] - x) ** 2 / s2).T / 60
+    return top
+
+
+def arka_katmanlar(t0, gnss_son=None, secim=None):
+    """Arka plana karışan haritalar; yalnızca Türkiye testinden geçenler varsayılan olarak kullanılır."""
+    h = dict(gnss=lambda: gerinim_haritasi(gnss_son), kucuk=lambda: kucuk_harita(t0), efsm=efsm_harita)
+    return [(ad, q) for ad in (KATMANLAR if secim is None else secim) if (q := h[ad]()) is not None]
+
+
 class ArkaPlan:
     """Değişken bant genişlikli Gauss düzleştirmesi; bölge üzerinde toplamı 1."""
 
@@ -293,26 +336,34 @@ class ArkaPlan:
         da = INCE * KX * INCE * KY
         self.alan, self.taban, self.norm = (X1 - X0) * (Y1 - Y0), taban, ham.sum() * da
         sis = (1 - taban) * ham / self.norm + taban / self.alan
-        self.pay, self.g = 0.0, None
-        if gerinim is not None:
-            # GNSS gerinimi ile geçmiş depremlerin karışım oranı, olabilirliği en büyük yapan değer
-            self.g = np.kron(gerinim / gerinim.sum(), np.ones((ORAN, ORAN))) / ORAN ** 2 / da
-            ix = np.clip(((self.x - X0) / (INCE * KX)).astype(int), 0, NX * ORAN - 1)
-            iy = np.clip(((self.y - Y0) / (INCE * KY)).astype(int), 0, NY * ORAN - 1)
-            self.g_dep = self.g[iy, ix]
+        # Ek haritalar (GNSS gerinimi, küçük depremler, fay modeli): karışım payları olabilirliği en büyük yapan değerlerdir
+        self.katmanlar, self.g, self.g_dep = [], [], []
+        ix = np.clip(((self.x - X0) / (INCE * KX)).astype(int), 0, NX * ORAN - 1)
+        iy = np.clip(((self.y - Y0) / (INCE * KY)).astype(int), 0, NY * ORAN - 1)
+        for ad, h in ([] if gerinim is None else gerinim if isinstance(gerinim, list) else [("gnss", gerinim)]):
+            g = np.kron(h / h.sum(), np.ones((ORAN, ORAN))) / ORAN ** 2 / da
+            self.katmanlar.append(ad)
+            self.g.append(g)
+            self.g_dep.append(g[iy, ix])
+        self.pay = np.zeros(len(self.g))
+        if self.g:
             if pay is None:
-                u = self._sis_depremlerde()
-                secenek = np.linspace(0, 0.95, 20)
-                pay = secenek[np.argmax([(self.w * np.log((1 - q) * u + q * self.g_dep)).sum() for q in secenek])]
-            self.pay = float(pay)
-            sis = (1 - self.pay) * sis + self.pay * self.g
+                B = np.array([self._sis_depremlerde(), *self.g_dep])
+                p = np.full(len(B), 1 / len(B))
+                for _ in range(300):                 # EM: her depremin hangi haritaya ait olduğunun olasılığı
+                    r = p[:, None] * B
+                    r /= r.sum(0)
+                    p = (r * self.w).sum(1) / self.w.sum()
+                pay = np.where(p[1:] < 0.01, 0, p[1:])
+            self.pay = np.asarray(pay, float)
+            sis = (1 - self.pay.sum()) * sis + sum(q * g for q, g in zip(self.pay, self.g))
         self.ince = sis * da
         self.ince /= self.ince.sum()
         self.hucre = self.ince.reshape(NY, ORAN, NX, ORAN).sum(axis=(1, 3))
 
     def depremlerde(self):
         u = self._sis_depremlerde()
-        return u if self.g is None else (1 - self.pay) * u + self.pay * self.g_dep
+        return (1 - self.pay.sum()) * u + sum(q * g for q, g in zip(self.pay, self.g_dep))
 
     def _sis_depremlerde(self):
         """Her depremin yerindeki yoğunluk, kendisi dışarıda bırakılarak."""
@@ -386,7 +437,7 @@ def egit(d, son, belirsizlik=True, tur=4, gerinim=None, ilk_teta=None):
         kov = V @ np.diag(1 / np.maximum(oz, 1e-2)) @ V.T
     mu, K, c, p, D, q, a = coz(teta)
     bilgi = dict(deprem=n, mu_yil=mu * 365.25, K=K, c_gun=c, p=p, D_km2=D, q=q, alfa=a, b=b,
-                 b_std=b_std, dallanma=dallanma(teta, b), arka_plan_orani=float(w.mean()), gnss_payi=ap.pay,
+                 b_std=b_std, dallanma=dallanma(teta, b), arka_plan_orani=float(w.mean()), gnss_payi=float(ap.pay[0]) if len(ap.pay) else 0.0, paylar=dict(zip(ap.katmanlar, ap.pay.tolist())),
                  yakinsadi=bool(s.success))
     return Model(teta, b, b_std, ap, kov, bilgi)
 
@@ -607,6 +658,34 @@ def fay_durumu(parcalar, t0, sureler, rng, n=40_000, yeni=(), gerilimli=True):
     return sonuc
 
 
+_ek_fay = {}
+
+
+def ek_faylar(parcalar):
+    """Listede olmayan EFSM20 fayları: yıllık kırılma hızı = pay x moment hızı / en büyük depremin momenti. Son kırılma tarihi bilinmediği için zamandan bağımsız."""
+    if not EFSM.exists():
+        return []
+    anahtar = (len(parcalar), EFSM_PAY)
+    if anahtar not in _ek_fay:
+        bilinen = np.vstack([np.c_[cizgi_noktalari(f["cizgi"], np.linspace(0, 1, 80))] for f in parcalar]) if parcalar else np.empty((0, 2))
+        ek = []
+        for f in json.loads(EFSM.read_text(encoding="utf-8"))["faylar"]:
+            if f["mmax"] < MMAX_ARKA:
+                continue
+            q = np.c_[cizgi_noktalari(f["cizgi"], np.linspace(0, 1, 60))]
+            ic = (q[:, 0] > X0) & (q[:, 0] < X1) & (q[:, 1] > Y0) & (q[:, 1] < Y1)
+            uzak = cKDTree(bilinen).query(q)[0] > 15 if len(bilinen) else np.ones(len(q), bool)
+            if ic.mean() > 0.5 and uzak.mean() > 0.7:
+                ek.append(dict(no=f["no"], M=min(f["mmax"], MMAX), cizgi=f["cizgi"], kayma=f["kayma"],
+                               hiz=EFSM_PAY * 10 ** f["moment"] / 10 ** (1.5 * f["mmax"] + 9.05)))
+        _ek_fay[anahtar] = ek
+    return _ek_fay[anahtar]
+
+
+def ek_kirilma(parcalar, gunler):
+    return [(1 - math.exp(-f["hiz"] * gunler / 365.2425), f["M"], f["cizgi"]) for f in ek_faylar(parcalar)] if EK_FAY else []
+
+
 def birlesik_kur(durum, parcalar, hi, yil):
     """Fay durumundan birlikte kırılma modeli; hi: olasılıkların alınacağı süre."""
     dol = [1.0 if f["gecen"] is None else f["gecen"] / math.sqrt(f["T"][0] * f["T"][1]) + f["yuk"] / GERILIM_DUSUMU for f in durum]
@@ -741,28 +820,83 @@ def yer_adi(x, y, iller):
     return f"{ad} merkezinin {round(u / 5) * 5} km {yon}"
 
 
-def one_cikan(z, z0, n, durum, hi, adet=8, yaricap=IL_YARICAP, ara=110.0):
-    """Haritada 50 km çevresinde M5+ olasılığı en yüksek olan, birbirinden ayrı yerler."""
+def gr_pay(e, b, ust):
+    """M4,5+ depremlerin e ve üstü olan payı (üst sınırlı Gutenberg-Richter)."""
+    be, L0 = b * math.log(10), MC - DM / 2
+    return max(0.0, (math.exp(-be * (e - DM / 2 - L0)) - math.exp(-be * (ust - L0))) / (1 - math.exp(-be * (ust - L0))))
+
+
+def hucre_hizi(e, model, artci, n, fay, gunler):
+    """
+    Hücre başına beklenen M'e'+ deprem sayısı: süren artçılar + arka plan + fay kırılmaları.
+    Büyük depremler canlandırmada seyrek olduğu için, M6 ve M7 haritası bu toplamdan hesaplanır (gürültüsüz).
+    """
+    h = artci / n * gr_pay(e, model.b, MMAX) + math.exp(model.teta[0]) * gunler * model.ap.hucre * gr_pay(e, model.b, MMAX_ARKA if fay else MMAX)
+    return h + fay_hucre([(p * norm.cdf((M - e + DM / 2) / 0.1), M, c) for p, M, c, *_ in fay])
+
+
+def one_cikan(e, hiz, hiz0, benzetim, benzetim0, n, yakin_fay, adet=8, yaricap=IL_YARICAP, ara=110.0):
+    """Haritada 50 km çevresinde M'e'+ olasılığı en yüksek olan, birbirinden ayrı yerler."""
     iller = json.loads(ILLER.read_text(encoding="utf-8")) if ILLER.exists() else []
-    s, x, y, m = z
-    s0, x0, y0, m0 = z0
     cx, cy = (q.ravel() for q in np.meshgrid(X0 + (np.arange(NX) + 0.5) * HUCRE * KX, Y0 + (np.arange(NY) + 0.5) * HUCRE * KY))
-    hiz = -np.log1p(-np.minimum(hucre_olasilik(s, x, y, m >= 4.95, n).ravel(), 0.999))
-    yakin = np.array([hiz[np.hypot(cx - a, cy - b) <= yaricap].sum() for a, b in zip(cx, cy)])
-    aday, sonuc = [], []
-    for i in np.argsort(-yakin):
+    W = np.hypot(cx[:, None] - cx, cy[:, None] - cy) <= yaricap
+    top, aday, sonuc = W @ hiz.ravel(), [], []
+
+    def olas(i, h, z):
+        if e >= 5.95:
+            return float(1 - math.exp(-h.ravel()[W[i]].sum()))
+        s, x, y, m = z
+        return en_az_bir(s[(np.hypot(x - cx[i], y - cy[i]) < yaricap) & (m >= e - DM / 2)], n)
+
+    for i in np.argsort(-top):
         if all(math.hypot(cx[i] - cx[j], cy[i] - cy[j]) >= ara for j in aday) and (ad := yer_adi(cx[i], cy[i], iller)):
             aday.append(i)
-            k, k0 = np.hypot(x - cx[i], y - cy[i]) < yaricap, np.hypot(x0 - cx[i], y0 - cy[i]) < yaricap
-            p5, p6 = en_az_bir(s[k], n), en_az_bir(s[k & (m >= 5.95)], n)
-            sakin = en_az_bir(s0[k0], n)
-            fay = [(f["p"][hi], f["ad"]) for f in durum if np.hypot(*(np.c_[cizgi_noktalari(f["cizgi"], np.linspace(0, 1, 60))] - [cx[i], cy[i]]).T).min() < yaricap]
-            en = max(fay) if fay else (0, "")
-            neden = "süren artçılar" if p5 > 1.5 * sakin else f"bekleyen fay: {en[1]}" if en[0] > 0.25 * p6 else "sık deprem görülen alan"
-            sonuc.append(dict(ad=ad, enlem=float(LAT0 + cy[i] / KY), boylam=float(LON0 + cx[i] / KX), p5=p5, p6=p6, sakin=sakin, neden=neden))
+            p, sakin = olas(i, hiz, benzetim), olas(i, hiz0, benzetim0)
+            fay = max(((q, ad_) for q, ad_, xy in yakin_fay(e) if np.hypot(xy[:, 0] - cx[i], xy[:, 1] - cy[i]).min() < yaricap), default=(0, ""))
+            neden = f"bekleyen fay: {fay[1]}" if fay[0] > 0.3 * p else "süren artçılar" if p > 1.5 * sakin else "sık deprem görülen alan"
+            sonuc.append(dict(ad=ad, enlem=float(LAT0 + cy[i] / KY), boylam=float(LON0 + cx[i] / KX), p=p, sakin=sakin, neden=neden))
             if len(aday) == adet:
                 break
-    return sorted(sonuc, key=lambda q: -q["p5"])
+    return sorted(sonuc, key=lambda q: -q["p"])
+
+
+def sira_etkisi(parcalar, durum, t0, gunler=1826, en_az=0.002):
+    """
+    Kırılma sırası: parça i bugün kırılsa, komşu j'nin sonraki 5 yıldaki kırılma olasılığı ne olur?
+    Sıra önemlidir; i'nin j'ye etkisi, j'nin i'ye etkisine eşit değildir.
+    """
+    yil, sonuc = 1990 + t0 / 365.2425, []
+    hi = UFUKLAR.index(gunler)
+    for i, f in enumerate(parcalar):
+        if durum[i]["p"][hi] < 0.005:
+            continue
+        kaynak = hedef_yuzey(f)
+        kaynak["atim"] = atim(f["M"], boy(kaynak["xy"]), kaynak["egim"])
+        etki = []
+        for j, g in enumerate(parcalar):
+            a = _aktarim(kaynak, hedef_yuzey(g)) if i != j else None
+            if not a or abs(a["ort"]) < 0.05 or durum[j]["gecen"] is None:
+                continue
+            T = math.sqrt(g["T"][0] * g["T"][1])
+            yeni = fay_olasiligi(g, yil, (durum[j]["yuk"] + a["ort"]), gunler)
+            etki.append(dict(ad=g["ad"], bar=a["ort"], once=fay_olasiligi(g, yil, durum[j]["yuk"], gunler), sonra=yeni, yil=a["ort"] * T / GERILIM_DUSUMU))
+        etki = sorted((q for q in etki if abs(q["sonra"] - q["once"]) >= en_az or abs(q["bar"]) >= 0.5), key=lambda q: -(q["sonra"] - q["once"]))
+        if etki:
+            sonuc.append(dict(ad=f["ad"], p=durum[i]["p"][hi], etki=etki[:5]))
+    return sorted(sonuc, key=lambda q: -q["p"])
+
+
+def fay_olasiligi(f, yil, yuk, gunler, n=40_000, tohum=11):
+    """Tek parçanın, verilen ek yükle kırılma olasılığı; aynı rastgele sayılarla karşılaştırma yapılabilsin diye tohum sabittir."""
+    rng = np.random.default_rng(tohum)
+    alt, ust = np.log(f["T"])
+    T = np.exp(rng.normal((alt + ust) / 2, (ust - alt) / (2 * 1.645), n))
+    son, bel = max((k[:2] for k in f["kirilma"] if k[0] < yil), key=lambda k: k[0])
+    gecen = np.maximum(yil - son + rng.uniform(-bel, bel, n) + yuk * T / GERILIM_DUSUMU, 1e-3)
+    a2 = rng.uniform(*DUZENSIZLIK, n) ** 2
+    dag = invgauss(a2, scale=T / a2)
+    S = dag.sf(gecen)
+    return float((S - dag.sf(gecen + gunler / 365.2425)).sum() / S.sum())
 
 
 def duzey(p, d, t0):
@@ -782,7 +916,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
     sonu = veri_sonu()
     simdi = pd.Timestamp(simdi) if simdi else pd.Timestamp.now(tz="UTC")
     t0 = gun(simdi)
-    model = egit(d, t0, gerinim=gerinim_haritasi())
+    model = egit(d, t0, gerinim=arka_katmanlar(t0))
     MODEL.write_text(json.dumps(model.bilgi, indent=1, ensure_ascii=False))
     rng = np.random.default_rng(tohum)
     sonuc = {"uretim": simdi.isoformat(), "veri_sonu": sonu.isoformat() if sonu is not None else None,
@@ -828,14 +962,15 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
                              m75=sum(p for p, M, *_ in fay5 if M >= 7.5), m75_ayri=sum(f["p"][UFUKLAR.index(1826)] for f in durum if f["M"] >= 7.5))
     for hi, gunler in enumerate(UFUKLAR):
         n = min(n_, KOPYA.get(gunler, n_))
-        fay = bir.faylar([f["p"][hi] for f in durum]) if bir else []
-        s, x, y, m, *_ = benzet(model, d, t0, gunler, n, rng, faylar=fay)
+        fay = (bir.faylar([f["p"][hi] for f in durum]) if bir else []) + ek_kirilma(parcalar, gunler)
+        s, x, y, m, ab, _ = benzet(model, d, t0, gunler, n, rng, faylar=fay)
         # Uzun dönem ortalaması: aynı modelde geçmiş artçılar olmadan, aynı uzunlukta pencere
-        s0, x0, y0, m0, *_ = benzet(model, d.iloc[:0], t0, gunler, n, rng, faylar=fay)
+        s0, x0, y0, m0, ab0, _ = benzet(model, d.iloc[:0], t0, gunler, n, rng, faylar=fay)
+        artci, artci0 = (np.bincount(hucre_no(u[~k], v[~k]), minlength=NX * NY).reshape(NY, NX) for u, v, k in ((x, y, ab), (x0, y0, ab0)))
         orn = {e: [] for e in ESIKLER}
         for c_no, (v, bb) in enumerate(uygun):
             k = max(n // 10, 4000)
-            fo = bir.faylar([f["ornek"][hi, c_no] for f in durum]) if bir else []
+            fo = (bir.faylar([f["ornek"][hi, c_no] for f in durum]) if bir else []) + ek_kirilma(parcalar, gunler)
             ss, _, _, mm, *_ = benzet(model, d, t0, gunler, k, rng, v, bb, fo)
             for e in ESIKLER:
                 orn[e].append(en_az_bir(ss[mm >= e - DM / 2], k))
@@ -846,6 +981,19 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
             alt, ust = np.quantile(orn[e], [0.05, 0.95])
             bolge[str(e)] = {"olasilik": en_az_bir(s[m >= e - DM / 2], n), "alt": float(alt), "ust": float(ust),
                              "sakin": en_az_bir(s0[m0 >= e - DM / 2], n)}
+        alan, yerler = {}, {}
+
+        def yakin_fay(e, hi=hi, gunler=gunler):
+            for f in durum:
+                yield f["p"][hi] * norm.cdf((f["M"] - e) / 0.1), f["ad"], np.c_[cizgi_noktalari(f["cizgi"], np.linspace(0, 1, 60))]
+            for f, (p, *_) in zip(ek_faylar(parcalar), ek_kirilma(parcalar, gunler)):
+                yield p * norm.cdf((f["M"] - e) / 0.1), f"tarihi bilinmiyor, yılda {f['kayma']:.1f} mm kayıyor".replace(".", ","), np.c_[cizgi_noktalari(f["cizgi"], np.linspace(0, 1, 60))]
+
+        for e in ESIKLER:
+            hiz, hiz0 = hucre_hizi(e, model, artci, n, fay, gunler), hucre_hizi(e, model, artci0, n, fay, gunler)
+            h = 1 - np.exp(-hiz) if e >= 6 else hucre_olasilik(s, x, y, m >= e - DM / 2, n)
+            alan[str(e)] = [float(f"{q:.2e}") for q in h.ravel()]
+            yerler[str(e)] = one_cikan(e, hiz, hiz0, (s, x, y, m), (s0, x0, y0, m0), n, yakin_fay)
         secim, secim0 = m >= 4.95, m0 >= 4.95      # il ve yer hesapları yalnızca M5+ ister
         s, x, y, m, s0, x0, y0, m0 = s[secim], x[secim], y[secim], m[secim], s0[secim0], x0[secim0], y0[secim0], m0[secim0]
         iller = []
@@ -858,10 +1006,10 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
             kare5, kare6 = (karne.kare_olasilik(s, x, y, m >= e - DM / 2, n, BU) for e in (5, 6))
         sonuc["ufuklar"][str(gunler)] = {
             "iller": iller,
-            "yerler": one_cikan((s, x, y, m), (s0, x0, y0, m0), n, durum, hi),
-            "bolge": bolge,
-            "hucre": np.round(hucre_olasilik(s, x, y, m >= 5 - DM / 2, n), 6).tolist(),
-            "hucre_sakin": np.round(hucre_olasilik(s0, x0, y0, m0 >= 5 - DM / 2, n), 6).tolist()}
+            "yerler": yerler,
+            "alan": alan,
+            "bolge": bolge,}
+    sonuc["sira"] = sira_etkisi(parcalar, durum, t0)
     try:
         my = manyetik_etki(model, d, t0)
     except Exception as h:      # manyetik veri yoksa yalnızca katkısız sonuç verilir
@@ -872,7 +1020,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         f["yillik_bar"] = GERILIM_DUSUMU / math.sqrt(f["T"][0] * f["T"][1])
         f["birikim"] = None if f["gecen"] is None else max(f["gecen"] * f["yillik_bar"] + f["yuk"], 0.0)
     if kaydet:
-        karne.dondur(simdi, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None)
+        karne.dondur(simdi, {e: v["olasilik"] for e, v in sonuc["ufuklar"]["7"]["bolge"].items()}, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None)
     sonuc["karne"] = karne.esle(d[d.t < t0], t0, BU)
     sonuc["yeni_buyukler"] = [[e.id, e.zaman.isoformat(), float(e.m), e.latitude, e.longitude]
                               for e in d[(d.t < t0) & (d.t > t0 - 30) & (d.m >= 5.5)].itertuples()]
@@ -903,12 +1051,13 @@ def istatistik(d):
 
 def panel_yaz(sonuc, d):
     son = d.tail(400)
-    veri = {**sonuc, "boylam": BOYLAM, "enlem": ENLEM, "hucre_boyu": HUCRE,
+    veri = {**sonuc, "boylam": BOYLAM, "enlem": ENLEM, "hucre_boyu": HUCRE, "nx": NX,
             "harita": json.loads(HARITA.read_text()) if HARITA.exists() else {},
             "sinama": json.loads((KLASOR / "sinama.json").read_text(encoding="utf-8")) if (KLASOR / "sinama.json").exists() else None,
             "istatistik": istatistik(d), "son": json.loads(SON.read_text(encoding="utf-8")) if SON.exists() else None,
             "gerinim": None if (g := gerinim_haritasi()) is None else np.round(g, 1).tolist(),
             "karne_gecmis": json.loads((KLASOR / "karne_gecmis.json").read_text(encoding="utf-8")) if (KLASOR / "karne_gecmis.json").exists() else None,
+            "veri_testi": json.loads((KLASOR / "veri_testi.json").read_text(encoding="utf-8")) if (KLASOR / "veri_testi.json").exists() else None,
             "uzun": json.loads((KLASOR / "uzun_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "uzun_sinama.json").exists() else None,
             "dunya": json.loads((KLASOR / "dunya_ogrenimi.json").read_text(encoding="utf-8")) if (KLASOR / "dunya_ogrenimi.json").exists() else None,
             "il_yeri": json.loads(ILLER.read_text(encoding="utf-8")) if ILLER.exists() else [],
@@ -923,6 +1072,23 @@ def panel_yaz(sonuc, d):
     k = json.dumps(dict(uretim=sonuc["uretim"], canli=sonuc["karne"], gecmis=json.loads(gecmis.read_text(encoding="utf-8"))
                         if gecmis.exists() else None, esik=karne.UYARI, harita=dis), ensure_ascii=False, separators=(",", ":"))
     (SITE / "karne.json").write_text(k, encoding="utf-8")
+    # Geçmiş tahminler sayfası: geriye dönük haftalar + canlı günler + gerçekleşen depremler
+    if ARSIV.exists():
+        canli_, eski_kayit = [], {}
+        if KAYIT.exists():           # ilk günlerin dondurulan dosyasında bölge olasılığı yoktu; aynı hesabın kaydından alınır
+            for r in pd.read_csv(KAYIT).query("gun == 7").itertuples():
+                eski_kayit.setdefault(r.uretim_utc, {})[str(float(r.esik))] = r.olasilik
+        for yol in sorted(karne.GUNLUK.glob("*.json")):
+            q = json.loads(yol.read_text(encoding="utf-8"))
+            b_ = q.get("bolge_7gun") or eski_kayit.get(q["uretim"], {})
+            canli_.append(dict(t=round(gun(q["uretim"]), 3), p5=b_.get("5.0"), p6=b_.get("6.0"), kare5=[round(v * 1e4) for v in q["kare_M5"]],
+                               kare6=[round(v * 1e5) for v in q["kare_M6"]]))
+        h_ = d[d.t >= gun("2003-01-01")]
+        a_ = dict(json.loads(ARSIV.read_text(encoding="utf-8")), canli=canli_, harita=dis, uretim=sonuc["uretim"],
+                  kare=[karne.KX_ * HUCRE, karne.KY_ * HUCRE], uyari=karne.UYARI,
+                  depremler=[[round(e.t, 3), round(e.longitude, 2), round(e.latitude, 2), float(e.m)] for e in h_.itertuples()])
+        (SITE / "gecmis.html").write_text(ARSIV_SABLON.read_text(encoding="utf-8").replace(
+            "/*VERI*/null", json.dumps(a_, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")), encoding="utf-8")
     (SITE / "tahmin-karnesi.html").write_text(
         KARNE_SABLON.read_text(encoding="utf-8").replace("/*VERI*/null", k.replace("</", "<\\/")), encoding="utf-8")
 
@@ -934,7 +1100,7 @@ def poisson_ll(oran, say):
 
 
 def sina(ilk="2020-01-01", son=None, pencere=7, n=200_000, tohum=7, fayli=True, gnssli=True,
-         gerilimli=True, yaz=True, gnss_son=2023.1, birlikte=True):
+         gerilimli=True, yaz=True, gnss_son=2023.1, birlikte=True, katman=None):
     """
     Gerçekçi geçmiş testi: her yılın başında yalnızca o ana kadarki veriyle yeniden eğitir,
     her hafta yalnızca geçmiş depremleri kullanarak gelecek haftayı tahmin eder.
@@ -945,13 +1111,12 @@ def sina(ilk="2020-01-01", son=None, pencere=7, n=200_000, tohum=7, fayli=True, 
     t0, sat, yil, modeller = gun(ilk), [], None, {}
     parcalar = fay_oku() if fayli else []
     # sızıntı olmasın: yalnızca verisi 2023 depremlerinden önce biten GNSS istasyonları
-    ger = gerinim_haritasi(gnss_son) if gnssli else None
     model = None
 
     def fay_listesi(t):
         fd = fay_durumu(parcalar, t, (pencere,), rng, 4000, gerilimli=gerilimli)
         if birlikte and parcalar:
-            return birlesik_kur(fd, parcalar, 0, 1990 + t / 365.2425).faylar([f["p"][0] for f in fd])
+            return birlesik_kur(fd, parcalar, 0, 1990 + t / 365.2425).faylar([f["p"][0] for f in fd]) + ek_kirilma(parcalar, pencere)
         return [(f["p"][0], f["M"], f["cizgi"]) for f in fd]
 
     once = d[d.t < t0]
@@ -961,7 +1126,7 @@ def sina(ilk="2020-01-01", son=None, pencere=7, n=200_000, tohum=7, fayli=True, 
         tarih = EPOK + timedelta(days=t0)
         if tarih.year != yil:
             yil = tarih.year
-            model = egit(d, t0, belirsizlik=False, gerinim=ger, tur=4 if model is None else 2,
+            model = egit(d, t0, belirsizlik=False, gerinim=arka_katmanlar(t0, gnss_son, katman) if gnssli else None, tur=4 if model is None else 2,
                          ilk_teta=None if model is None else model.teta)
             modeller[yil] = model
             g = d[d.t < t0]
@@ -1035,16 +1200,16 @@ def sina(ilk="2020-01-01", son=None, pencere=7, n=200_000, tohum=7, fayli=True, 
 
 def uzun_sina(ilk=2003):
     """6 ay, 1 yıl ve 5 yıllık tahminlerin geriye dönük sınaması: her yıl başında yalnızca geçmiş veriyle."""
-    d, parcalar, ger, rng = katalog_oku(), fay_oku(), gerinim_haritasi(), np.random.default_rng(5)
+    d, parcalar, rng = katalog_oku(), fay_oku(), np.random.default_rng(5)
     son, model, sat = gun(veri_sonu()), None, []
     for yil in range(ilk, int(1990 + son / 365.2425) + 1):
         t0 = gun(f"{yil}-01-01")
-        model = egit(d, t0, belirsizlik=False, gerinim=ger, tur=4 if model is None else 2, ilk_teta=None if model is None else model.teta)
+        model = egit(d, t0, belirsizlik=False, gerinim=arka_katmanlar(t0), tur=4 if model is None else 2, ilk_teta=None if model is None else model.teta)
         for sure, n in ((183, 12_000), (365, 8_000), (1826, 2_500)):
             if t0 + sure > son + 1:
                 continue
             fd = fay_durumu(parcalar, t0, (sure,), rng, 4000)
-            fay = birlesik_kur(fd, parcalar, 0, yil).faylar([f["p"][0] for f in fd])
+            fay = birlesik_kur(fd, parcalar, 0, yil).faylar([f["p"][0] for f in fd]) + ek_kirilma(parcalar, sure)
             s, _, _, m, *_ = benzet(model, d, t0, sure, n, rng, faylar=fay)
             g = d.m[(d.t >= t0) & (d.t < t0 + sure)]
             sat.append(dict(yil=yil, sure=sure) | {f"p{e}": en_az_bir(s[m >= e - DM / 2], n) for e in (5, 6, 7)}
@@ -1142,7 +1307,9 @@ def main():
     elif k.komut == "sina":
         _, o = sina()
         print(uzun_sina())
-        (KLASOR / "karne_gecmis.json").write_text(json.dumps(karne.gecmis(BU)[0], ensure_ascii=False), encoding="utf-8")
+        ozet_, arsiv, *_ = karne.gecmis(BU)
+        (KLASOR / "karne_gecmis.json").write_text(json.dumps(ozet_, ensure_ascii=False), encoding="utf-8")
+        ARSIV.write_text(json.dumps(arsiv, separators=(",", ":")), encoding="utf-8")
         print(json.dumps({x: o[x] for x in o if x not in ("yillik_model", "buyuk")}, indent=1, ensure_ascii=False))
     elif k.komut == "surekli":
         onceki = None

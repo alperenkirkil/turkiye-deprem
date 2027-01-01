@@ -1,0 +1,6 @@
+[{"ad":"Küçük depremler (EMSC, M3,5+, 2004–2026)","fark":[0.143,0.063,0.252],"sonuc":"işe yarıyor, modelde"},
+{"ad":"InSAR gerinim haritası (Kuzey Anadolu Fayı)","fark":[-0.007,-0.033,0.024],"sonuc":"katkı gösterilemedi, kullanılmıyor"},
+{"ad":"EFSM20 fay hareketliliği, yoğunluk haritası olarak","fark":[-0.010,-0.027,0.010],"sonuc":"katkı gösterilemedi, kullanılmıyor"},
+{"ad":"Birlikte kırılma","fark":[0.001,-0.013,0.010],"sonuc":"haftalıkta fark yok; büyük deprem senaryoları için modelde"},
+{"ad":"M7+ sonrası artçı çarpanı","fark":[0.034,-0.014,0.075],"sonuc":"Türkiye’de belirsiz, dünya testini geçti; modelde"},
+{"ad":"Listede olmayan 103 fay (EFSM20)","fark":[-0.021,-0.048,0.016],"sonuc":"haftalıkta belirsiz; 1 ve 5 yıllık M7+ tahminini düzeltti, modelde"}]

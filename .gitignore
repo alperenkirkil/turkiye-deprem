@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 *.tmp
 yayin/
+# her çalışmada yeniden üretilir
+panel.html
+site/
+tahmin.json
+model.json

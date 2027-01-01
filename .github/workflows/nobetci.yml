@@ -1,0 +1,40 @@
+name: Nöbetçi
+# GitHub'ın zamanlayıcısı gecikebildiği ya da hiç çalışmayabildiği için yedek.
+# "bekleme" ortamının 30 dakikalık bekleme süresi dolunca siteyi günceller ve kendini yeniden başlatır.
+# Beklerken sunucu kullanmaz. Durdurmak için: Actions > Nöbetçi > ... > Disable workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: nobetci
+  cancel-in-progress: false
+
+jobs:
+  bekle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: bekleme
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Siteyi güncelle
+        continue-on-error: true
+        run: |
+          son=$(gh run list --workflow yayinla.yml --limit 1 --json createdAt --jq '.[0].createdAt // "2000-01-01T00:00:00Z"')
+          yas=$(( $(date +%s) - $(date -d "$son" +%s) ))
+          echo "son güncelleme $yas saniye önce başladı"
+          if [ "$yas" -gt 1200 ]; then gh workflow run yayinla.yml; fi
+      - name: Kendini yeniden başlat
+        run: |
+          bas=$(gh run view ${{ github.run_id }} --json createdAt --jq .createdAt)
+          bekledi=$(( $(date +%s) - $(date -d "$bas" +%s) ))
+          echo "bekleme $bekledi saniye"
+          # Bekleme süresi ayarlı değilse sonsuz hızlı döngü olmasın
+          if [ "$bekledi" -lt 600 ]; then echo "::error::bekleme ortamında süre ayarlı değil"; exit 1; fi
+          gh workflow run nobetci.yml
