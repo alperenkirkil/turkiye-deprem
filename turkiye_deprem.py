@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 8.6
+Türkiye Deprem Olasılık İzleme - sürüm 8.6.1
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
@@ -14,6 +14,7 @@ deprem günü bildirmez. Resmî kaynak AFAD'dır.
 """
 import argparse
 import csv
+import hashlib
 import io
 import json
 import math
@@ -1273,10 +1274,11 @@ def panel_yaz(sonuc, d):
             "depremler": [[z.isoformat(), round(a, 3), round(b, 3), m] for z, a, b, m in
                           zip(son.zaman, son.longitude, son.latitude, son.m)]}
     metin = json.dumps(veri, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    PANEL.write_text(SABLON.read_text(encoding="utf-8").replace("/*VERI*/null", metin), encoding="utf-8")
+    kure = (KLASOR / "kose" / "dunya3b.js").read_bytes()      # sürüm numarası: tarayıcı eski küreyi bellekten göstermesin
+    PANEL.write_text(SABLON.read_text(encoding="utf-8").replace("KURE_SURUM", hashlib.sha256(kure).hexdigest()[:10]).replace("/*VERI*/null", metin), encoding="utf-8")
     # Web sitesi için tek başına çalışan karne sayfası ve ham verisi
     SITE.mkdir(exist_ok=True)
-    (SITE / "dunya3b.js").write_bytes((KLASOR / "kose" / "dunya3b.js").read_bytes())
+    (SITE / "dunya3b.js").write_bytes(kure)
     gecmis = KLASOR / "karne_gecmis.json"
     dis = dict(boylam=BOYLAM, enlem=ENLEM, sinir=veri["harita"].get("sinir", []), iller=veri["harita"].get("iller", [])) if veri["harita"] else None
     k = json.dumps(dict(uretim=sonuc["uretim"], canli=sonuc["karne"], gecmis=json.loads(gecmis.read_text(encoding="utf-8"))
