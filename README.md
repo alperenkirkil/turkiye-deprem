@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8.7)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.8)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -184,3 +184,4 @@ Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC
 - **Doğrulama:** N, S ve PL 16 haftada, M bir haftada, T yapay veride pyCSEP 0.8.2 ile karşılaştırıldı; N, S ve PL'de en büyük fark 0,0008, M ve T de uyuşuyor. Canlandırmanın kendisi “gerçek” sayılınca testler en çok %2,5 oranında yanlış kaldı.
 - **Canlı sınav:** günlük kayda 1 günlük tahmin (üç model, hücre hızları) eklenir; süresi dolunca N, S, M, T hesaplanır. En az 10 adet M4,5+ deprem olmadan sonuç verilmez.
 - **Sınır:** 2020–2026 dönemi, hangi verinin sisteme gireceğine karar verirken de kullanıldı; bağımsız kanıt canlı sınavdır.
+- **Ek etkenler sınavda (sürüm 8.8):** katsayılar her yılın başında yalnızca önceki veriden öğrenilir (magma 2010'dan haftalık, manyetik 1991'den, gelgit Türkiye 1991 + dünya 1990'dan; `gelgit_yillik.json`, üretimi `python gelgit_ogren.py dunya_m5.csv.gz yillik`). Etkensiz sisteme göre deprem başına kazanç (4 haftalık blok %95 aralığı): magma 0,069 (-0,032–0,203), manyetik -0,0004 (-0,007–0,004), gelgit 0,0036 (-0,0006–0,0055), üçü birlikte 0,073 (-0,031–0,212). 2023 ve 2025 dizileri çıkarılınca 0,017 / -0,006 / 0,0001 / 0,011; hepsinin aralığı 0'ı içeriyor. Kanıtlanmış değil. Günlük canlı kayda etkenli hız da yazılır.

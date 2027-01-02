@@ -1,7 +1,7 @@
 """
 Gelgit katsayısını öğrenir ve konum hesabını bağımsız bir kütüphaneyle (ephem) karşılaştırır. Siteyi üretmek için gerekmez.
 
-  python gelgit_ogren.py dunya_m5.csv.gz      (USGS, 1990'dan beri M5+; depodaki veri-hazirlik dalında, hazirlik/ klasöründe)
+  python gelgit_ogren.py dunya_m5.csv.gz [yillik]      (USGS, 1990'dan beri M5+; depodaki veri-hazirlik dalında, hazirlik/ klasöründe)
 
 Türkiye: bütün M4,5+ depremler, beklenen sayı ETAS'tan. Dünya: 70 km'den sığ M5,5+ depremler; 100 km ve 90 gün içinde
 öncesi olanlar çıkarılır (artçılar), Türkiye alanı hariç. Bağımsız depremlerde beklenen z ortalaması 0'dır; beta bundan gelir.
@@ -64,10 +64,15 @@ def dunya(yol):
         o = q.rolling(365, center=True, min_periods=180)
         z[ix] = ((q - o.mean()) / o.std()).to_numpy()[np.floor(w.t.to_numpy()[ix]).astype(int) + 200]
     bul = lambda v: (float(v.mean() / v.var()), float(1 / np.sqrt(len(v) * v.var())), len(v))
+    # CSEP geçmiş sınavı için: her yılın başında yalnızca o güne kadarki dünya depremleriyle
+    yillik = {y: bul(z[w.t.to_numpy() < td.gun(f"{y}-01-01")]) for y in range(2020, pd.Timestamp.now().year + 1)}
+    (gg.KLASOR / "gelgit_yillik.json").write_text(json.dumps(yillik), encoding="utf-8")
     return bul(z), [[m, n, round(x, 4), round(s, 4)] for m in (6.0, 6.5, 7.0) for x, s, n in [bul(z[w.magnitude.to_numpy() >= m - .05])]]
 
 
 if __name__ == "__main__":
+    if sys.argv[2:] == ["yillik"]:        # yalnızca yıllık dünya katsayıları (gelgit_yillik.json)
+        sys.exit(print(dunya(sys.argv[1])))
     dogrula()
     (b1, s1, n1), ((b2, s2, n2), buyuk) = turkiye(), dunya(sys.argv[1])
     a = 1 / s1 ** 2 + 1 / s2 ** 2

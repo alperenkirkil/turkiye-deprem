@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 8.7
+Türkiye Deprem Olasılık İzleme - sürüm 8.8
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
@@ -1267,6 +1267,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         f["yillik_bar"] = GERILIM_DUSUMU / math.sqrt(f["T"][0] * f["T"][1])
         f["birikim"] = None if f["gecen"] is None else max(f["gecen"] * f["yillik_bar"] + f["yuk"], 0.0)
     if kaydet:
+        csep_testi.etken_ekle(donacak, sonuc["magma"] and sonuc["magma"]["hucre"], my and my["carpan"], sonuc["gelgit"] and sonuc["gelgit"]["carpan"]["1"])
         karne.dondur(simdi, {e: v["olasilik"] for e, v in sonuc["ufuklar"]["7"]["bolge"].items()}, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None, magma_oran, donacak)
     sonuc["karne"] = karne.esle(d[d.t < t0], t0, BU)
     sonuc["yeni_buyukler"] = [[e.id, e.zaman.isoformat(), float(e.m), e.latitude, e.longitude]
