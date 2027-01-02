@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Türkiye Deprem Olasılık İzleme - sürüm 8.6.1
+Türkiye Deprem Olasılık İzleme - sürüm 8.7
 
   python turkiye_deprem.py guncelle   USGS kataloğunu, AFAD son depremleri ve manyetik indeksi tazeler
   python turkiye_deprem.py tahmin     olasılıkları hesaplar, panel.html'i üretir
   python turkiye_deprem.py surekli    ikisini aralıksız tekrarlar (--dakika 15); --bildirim ADRES ile telefona haber verir
   python turkiye_deprem.py senaryo --enlem 38.6 --boylam 39.9 --buyukluk 7.0
                                       "burada böyle bir deprem olsa hangi fay parçası yüklenir?"
+  python turkiye_deprem.py csep       CSEP testleri: 2020'den bugüne her hafta, bütün sistem ve yalnız ETAS
   python turkiye_deprem.py sina       2020'den bugüne geçmiş testi ve geriye dönük karne (birkaç dakika)
 
 Bu bir araştırma aracıdır; erken uyarı sistemi DEĞİLDİR. Sarsıntı gelmeden haber vermez,
@@ -38,6 +39,7 @@ import fay_kaynak
 import gelgit
 import gerilim
 import birlesik
+import csep_testi
 import dunya_kose
 import karne
 import magma
@@ -1092,6 +1094,43 @@ def duzey(p, d, t0):
 BU = sys.modules[__name__]
 
 
+def etas_hizi(etas, d, t0, gunler, n, rng):
+    """Yalnız ETAS: hücre başına beklenen M4,5+ deprem."""
+    with csep_testi.yalin(BU):
+        s, x, y, m, ab, _ = benzet(etas, d, t0, gunler, n, rng)
+        return hucre_hizi(MC, etas, np.bincount(hucre_no(x[~ab], y[~ab]), minlength=NX * NY).reshape(NY, NX), n, [], gunler)
+
+
+def etas_tahmini(etas, d, t0, gunler, n, rng):
+    """Yalnız ETAS sonucu, ana tahminle aynı düzende: fay, GNSS ve küçük deprem bilgisi katılmaz."""
+    with csep_testi.yalin(BU):
+        s, x, y, m, ab, _ = benzet(etas, d, t0, gunler, n, rng)
+        s0, x0, y0, m0, ab0, _ = benzet(etas, d.iloc[:0], t0, gunler, n, rng)
+    artci, artci0 = (np.bincount(hucre_no(u[~k], v[~k]), minlength=NX * NY).reshape(NY, NX) for u, v, k in ((x, y, ab), (x0, y0, ab0)))
+    alan, yerler, bolge = {}, {}, {}
+    for e in ESIKLER:
+        hiz, hiz0 = (hucre_hizi(e, etas, a, n, [], gunler) for a in (artci, artci0))
+        h = 1 - np.exp(-hiz) if e >= 6 else hucre_olasilik(s, x, y, m >= e - DM / 2, n)
+        alan[str(e)] = metne(h)
+        yerler[str(e)] = one_cikan(e, hiz, hiz0, (s, x, y, m), (s0, x0, y0, m0), n, lambda e: [])
+        bolge[str(e)] = dict(olasilik=en_az_bir(s[m >= e - DM / 2], n), sakin=en_az_bir(s0[m0 >= e - DM / 2], n), sayi=float(hiz.sum()))
+    iller = []
+    for il in json.loads(ILLER.read_text(encoding="utf-8")) if ILLER.exists() else []:
+        ix, iy = (il[2] - LON0) * KX, (il[1] - LAT0) * KY
+        k, k0 = np.hypot(x - ix, y - iy) < IL_YARICAP, np.hypot(x0 - ix, y0 - iy) < IL_YARICAP
+        iller.append([il[0]] + [round(en_az_bir(q[u & (b >= e - DM / 2)], n), 7) for e in (5.0, 6.0) for q, u, b in ((s, k, m), (s0, k0, m0))])
+    return dict(alan=alan, yerler=yerler, bolge=bolge, iller=iller)
+
+
+HARF = "".join(chr(k) for k in range(33, 127) if chr(k) not in '"\\<&')       # 90 harf
+
+
+def metne(p):
+    """Olasılıkları hücre başına iki harfe sıkıştırır (sayfa küçük kalsın): 10^-10 - 1 arası, en çok %0,15 yuvarlama."""
+    k = np.clip(np.round((np.log10(np.maximum(p.ravel(), 1e-10)) + 10) * 800), 0, 8099).astype(int)
+    return "".join(HARF[a] + HARF[b] for a, b in zip(k // 90, k % 90))
+
+
 def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
     d = katalog_oku()
     sonu = veri_sonu()
@@ -1099,9 +1138,12 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
     t0 = gun(simdi)
     model = egit(d, t0, gerinim=arka_katmanlar(t0))
     MODEL.write_text(json.dumps(model.bilgi, indent=1, ensure_ascii=False))
+    with csep_testi.yalin(BU):          # karşılaştırma modeli: yalnız ETAS, hiçbir ek bilgi yok
+        etas = egit(d, t0, belirsizlik=False)
+    rng_e = np.random.default_rng(tohum + 100)      # ana tahminin rastgele sayı dizisine dokunmasın
     rng = np.random.default_rng(tohum)
     sonuc = {"uretim": simdi.isoformat(), "veri_sonu": sonu.isoformat() if sonu is not None else None,
-             "son_deprem": d[d.t < t0].zaman.max().isoformat(), "model": model.bilgi, "ufuklar": {}}
+             "son_deprem": d[d.t < t0].zaman.max().isoformat(), "model": model.bilgi, "ufuklar": {}, "etas": {}}
     tetalar = rng.multivariate_normal(model.teta, model.kov, cekim * 5)
     bler = rng.normal(model.b, model.b_std, cekim * 5)
     uygun = [(v, bb) for v, bb in zip(tetalar, bler) if bb > 0.5 and dallanma(v, bb) + model.bilgi["kucuk_dallanma"] < 1][:cekim]
@@ -1158,6 +1200,9 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
                 orn[e].append(en_az_bir(ss[mm >= e - DM / 2], k))
         if gunler == 1:
             beklenen_gun = len(m) / n
+            g_ = d[d.t < t0]
+            donacak = csep_testi.dondurulacak(dict(hepsi=hucre_hizi(MC, model, artci, n, fay, 1), etas=etas_hizi(etas, d, t0, 1, 200_000, rng_e),
+                                                   ortalama=ArkaPlan(g_.x, g_.y, np.ones(len(g_))).hucre * len(g_) / t0), s, m, n)
         bolge, sayi_ = {}, {e: float(hucre_hizi(e, model, artci, n, fay, gunler).sum()) for e in ESIKLER}
         for e in ESIKLER:
             alt, ust = np.quantile(orn[e], [0.05, 0.95])
@@ -1191,6 +1236,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
             "yerler": yerler,
             "alan": alan,
             "bolge": bolge,}
+        sonuc["etas"][str(gunler)] = etas_tahmini(etas, d, t0, gunler, min(n, 200_000), rng_e)
     try:
         sonuc["magma"] = magma.bugun(t0)
         k_ = np.ones(NX * NY)
@@ -1221,7 +1267,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
         f["yillik_bar"] = GERILIM_DUSUMU / math.sqrt(f["T"][0] * f["T"][1])
         f["birikim"] = None if f["gecen"] is None else max(f["gecen"] * f["yillik_bar"] + f["yuk"], 0.0)
     if kaydet:
-        karne.dondur(simdi, {e: v["olasilik"] for e, v in sonuc["ufuklar"]["7"]["bolge"].items()}, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None, magma_oran)
+        karne.dondur(simdi, {e: v["olasilik"] for e, v in sonuc["ufuklar"]["7"]["bolge"].items()}, kare5, kare6, karne.uzun_donem(d, t0, BU), beklenen_gun, my["carpan"] if my else None, magma_oran, donacak)
     sonuc["karne"] = karne.esle(d[d.t < t0], t0, BU)
     sonuc["yeni_buyukler"] = [[e.id, e.zaman.isoformat(), float(e.m), e.latitude, e.longitude]
                               for e in d[(d.t < t0) & (d.t > t0 - 30) & (d.m >= 5.5)].itertuples()]
@@ -1250,6 +1296,10 @@ def istatistik(d):
                        for e in d.nlargest(12, "m").itertuples()])
 
 
+def csep_ozeti():
+    return json.loads(csep_testi.SONUC.read_text(encoding="utf-8")) if csep_testi.SONUC.exists() else None
+
+
 def panel_yaz(sonuc, d):
     son = d.tail(400)
     veri = {**sonuc, "boylam": BOYLAM, "enlem": ENLEM, "hucre_boyu": HUCRE, "nx": NX,
@@ -1268,6 +1318,7 @@ def panel_yaz(sonuc, d):
             "tr_hucre": dunya_kose.turkiye_hucreleri(BU),
             "manyetik_son": pd.read_csv(faktorler.MANYETIK).tarih.iloc[-1],
             "tarihi": json.loads((KLASOR / "tarihi_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "tarihi_sinama.json").exists() else None,
+            "csep": csep_ozeti(),
             "uzun": json.loads((KLASOR / "uzun_sinama.json").read_text(encoding="utf-8")) if (KLASOR / "uzun_sinama.json").exists() else None,
             "dunya": json.loads((KLASOR / "dunya_ogrenimi.json").read_text(encoding="utf-8")) if (KLASOR / "dunya_ogrenimi.json").exists() else None,
             "il_yeri": json.loads(ILLER.read_text(encoding="utf-8")) if ILLER.exists() else [],
@@ -1282,7 +1333,7 @@ def panel_yaz(sonuc, d):
     gecmis = KLASOR / "karne_gecmis.json"
     dis = dict(boylam=BOYLAM, enlem=ENLEM, sinir=veri["harita"].get("sinir", []), iller=veri["harita"].get("iller", [])) if veri["harita"] else None
     k = json.dumps(dict(uretim=sonuc["uretim"], canli=sonuc["karne"], gecmis=json.loads(gecmis.read_text(encoding="utf-8"))
-                        if gecmis.exists() else None, esik=karne.UYARI, harita=dis), ensure_ascii=False, separators=(",", ":"))
+                        if gecmis.exists() else None, esik=karne.UYARI, csep=csep_ozeti(), harita=dis), ensure_ascii=False, separators=(",", ":"))
     (SITE / "karne.json").write_text(k, encoding="utf-8")
     (SITE / "durum.json").write_text(json.dumps(dict(uretim=sonuc["uretim"])), encoding="utf-8")
     # Formüller sayfası: bugünkü parametre değerleriyle
@@ -1512,7 +1563,7 @@ def bir_kez_bildir(sonuc, adres):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("komut", choices=["guncelle", "tahmin", "sina", "faktor", "surekli", "senaryo"])
+    a.add_argument("komut", choices=["guncelle", "tahmin", "sina", "csep", "faktor", "surekli", "senaryo"])
     a.add_argument("--dakika", type=float, default=15, help="surekli kipinde bekleme süresi (en az 5)")
     a.add_argument("--bildirim", help="bildirim adresi, ör. https://ntfy.sh/kendi-gizli-konunuz")
     a.add_argument("--enlem", type=float)
@@ -1528,6 +1579,9 @@ def main():
         guncelle()
     if k.komut == "tahmin":
         bir_kez_bildir(tahmin(), k.bildirim)
+    elif k.komut == "csep":
+        csep_testi.SONUC.write_text(json.dumps(o := csep_testi.sina(BU), ensure_ascii=False), encoding="utf-8")
+        print(json.dumps({x: v for x, v in o.items() if x not in ("haftalar", "buyukluk")}, indent=1, ensure_ascii=False))
     elif k.komut == "faktor":
         for e in faktorler.sina():
             print(e)

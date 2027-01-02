@@ -1,4 +1,4 @@
-# Türkiye Deprem Olasılık İzleme (sürüm 8.6)
+# Türkiye Deprem Olasılık İzleme (sürüm 8.7)
 
 Türkiye ve çevresi için (35,5–42,5° K, 25,5–45° D) 1, 7 ve 30 günlük, 6 aylık, 1 ve 5 yıllık deprem **olasılığı** hesaplar.
 
@@ -175,3 +175,12 @@ Kaynaklar: USGS ComCat; Nevada Geodetic Laboratory; GEM Global Active Faults (CC
 - Beklenen sayı (harita alanı, 100 yıl): M6+ 105, M7+ 14. 1904–2026 kataloğunun hızıyla 107 ve 24. M6+ uyuyor; M7+ düşük, çünkü her fay parçası en çok bir kez kırılıyor ve model 1990 sonrasına göre ayarlı.
 - Bu süreler geriye dönük sınanamaz. 100 yılda her parçanın bir kezden çok kırılma olasılığı hesaba katılmaz.
 - Magma ve manyetik etkenleri sayfada açık gelir. Katkıları kanıtlanmış değildir; etkensiz sonuç yanında yazar.
+
+## CSEP testleri ve yalnız ETAS (sürüm 8.7, `csep_testi.py`)
+
+- **Geçmiş sınav** (`python turkiye_deprem.py csep`, birkaç dakika): 2020'den bugüne 365 hafta; her hafta yalnızca önceki veriyle 100.000 canlandırma. N, S, PL (Savran vd. 2020), M (Serafini vd. 2024), T (Rhoades vd. 2011; ayrıca 4 haftalık blok aralığı). Sonuç `csep_testi.json`.
+- **Sonuç, bütün sistem:** M5+ ve M6+ sayısı, haftalık N (p=0,53), M (0,25) ve PL (0,78) geçti; S sınırda (0,054; başka tohumlarla 0,047–0,074); toplam M4,5+ sayısı kaldı (374 beklendi, 555 oldu, p=0,001). Fark 2023 ve 2025 dizilerinin başladığı haftalarda.
+- **Yalnız ETAS:** fay, GNSS, küçük deprem ve M7+ çarpanı olmadan ayrıca eğitilir. Bütün sistem ona göre deprem başına 0,34 kazandırıyor (%95 aralık 0,18–0,42). Sitede “Yalnız ETAS” düğmesiyle haritası görülür.
+- **Doğrulama:** N, S ve PL 16 haftada, M bir haftada, T yapay veride pyCSEP 0.8.2 ile karşılaştırıldı; N, S ve PL'de en büyük fark 0,0008, M ve T de uyuşuyor. Canlandırmanın kendisi “gerçek” sayılınca testler en çok %2,5 oranında yanlış kaldı.
+- **Canlı sınav:** günlük kayda 1 günlük tahmin (üç model, hücre hızları) eklenir; süresi dolunca N, S, M, T hesaplanır. En az 10 adet M4,5+ deprem olmadan sonuç verilmez.
+- **Sınır:** 2020–2026 dönemi, hangi verinin sisteme gireceğine karar verirken de kullanıldı; bağımsız kanıt canlı sınavdır.

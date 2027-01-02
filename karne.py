@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import csep_testi
+
 KLASOR = Path(__file__).resolve().parent
 GUNLUK = KLASOR / "gunluk"
 DEFTER = KLASOR / "kayit_defteri.csv"
@@ -47,7 +49,7 @@ def kare_sinir(k, td):
     return [b, e, b + KX_ * td.HUCRE, e + KY_ * td.HUCRE]
 
 
-def dondur(simdi, bolge, kare5, kare6, uzun5, beklenen_gun, manyetik_carpan, magma_oran=None):
+def dondur(simdi, bolge, kare5, kare6, uzun5, beklenen_gun, manyetik_carpan, magma_oran=None, csep=None):
     """Günün ilk tahminini değiştirilemez biçimde kaydeder. Aynı gün ikinci kez çağrılırsa dokunmaz."""
     GUNLUK.mkdir(exist_ok=True)
     yol = GUNLUK / f"{simdi:%Y-%m-%d}.json"
@@ -56,7 +58,7 @@ def dondur(simdi, bolge, kare5, kare6, uzun5, beklenen_gun, manyetik_carpan, mag
     metin = json.dumps(dict(uretim=simdi.isoformat(), sure_gun=SURE, uyari_esigi=UYARI, bolge_7gun={k: round(v, 6) for k, v in bolge.items()}, kare_M5=np.round(kare5, 6).tolist(),
                             kare_M6=np.round(kare6, 7).tolist(), uzun_donem_M5=np.round(uzun5, 6).tolist(),
                             beklenen_M45_1gun=round(float(beklenen_gun), 5), manyetik_carpan=None if manyetik_carpan is None else round(float(manyetik_carpan), 4),
-                            magma_oran=None if magma_oran is None else round(float(magma_oran), 4)))
+                            magma_oran=None if magma_oran is None else round(float(magma_oran), 4), csep=csep))
     yol.write_text(metin, encoding="utf-8")
     # Özet (sha256) zinciri: eski bir tahmin sonradan değiştirilirse defterle uyuşmaz
     onceki = DEFTER.read_text(encoding="utf-8").strip().splitlines()[-1].split(",")[-1] if DEFTER.exists() else ""
@@ -94,6 +96,7 @@ def esle(d, t_simdi, td):
         kayit.append(k)
     sonuc = dict(ilk=kayit[0]["uretim"] if kayit else None, gun=len(kayit), denetim=denetle(), esik=UYARI,
                  depremler=[], uyarilar=[], beklenen=0.0, beklenen_manyetik=0.0, beklenen_magma=0.0, gozlenen=0)
+    sonuc["csep"] = csep_testi.canli(kayit, d, t_simdi, td)
     if not kayit:
         return sonuc
     t, kare = d.t.to_numpy(), kare_no(d.x.to_numpy(), d.y.to_numpy(), td)
