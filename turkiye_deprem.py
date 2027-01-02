@@ -1275,7 +1275,7 @@ def tahmin(n=400_000, cekim=40, tohum=1, simdi=None, kaydet=True):
     sonuc["duzey"] = duzey(sonuc["ufuklar"]["7"]["bolge"]["6.0"]["olasilik"], d, t0)
     TAHMIN.write_text(json.dumps(sonuc, ensure_ascii=False), encoding="utf-8")
     ilk_kayit = not KAYIT.exists()
-    with open(KAYIT, "a", newline="", encoding="utf-8") as f:   # ileride karşılaştırmak için değişmez kayıt
+    with open(KAYIT if kaydet else os.devnull, "a", newline="", encoding="utf-8") as f:   # ileride karşılaştırmak için değişmez kayıt
         yz = csv.writer(f)
         if ilk_kayit:
             yz.writerow(["uretim_utc", "veri_sonu_utc", "gun", "esik", "olasilik", "alt", "ust"])
@@ -1567,6 +1567,7 @@ def main():
     a.add_argument("komut", choices=["guncelle", "tahmin", "sina", "csep", "faktor", "surekli", "senaryo"])
     a.add_argument("--dakika", type=float, default=15, help="surekli kipinde bekleme süresi (en az 5)")
     a.add_argument("--bildirim", help="bildirim adresi, ör. https://ntfy.sh/kendi-gizli-konunuz")
+    a.add_argument("--deneme", action="store_true", help="tahmin: dondurulan kayıtlara ve bildirime dokunmadan hesapla")
     a.add_argument("--enlem", type=float)
     a.add_argument("--boylam", type=float)
     a.add_argument("--buyukluk", type=float)
@@ -1578,7 +1579,9 @@ def main():
         return
     if k.komut == "guncelle" or not KATALOG.exists():
         guncelle()
-    if k.komut == "tahmin":
+    if k.komut == "tahmin" and k.deneme:
+        tahmin(kaydet=False)
+    elif k.komut == "tahmin":
         bir_kez_bildir(tahmin(), k.bildirim)
     elif k.komut == "csep":
         csep_testi.SONUC.write_text(json.dumps(o := csep_testi.sina(BU), ensure_ascii=False), encoding="utf-8")
